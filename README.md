@@ -7,13 +7,13 @@
 
 # COMPOSE FOUNDATION
 
-Модульный мультиплатформенный архитектурный инструментарий, реактивные хуки и UI-компоненты для Compose Multiplatform.
+Модульный мультиплатформенный архитектурный инструментарий, реактивные хуки, сетевой мониторинг, навигация и UI-компоненты для Compose Multiplatform.
 
 <br />
 
-<!-- 2. Информационные чипсы -->
+<!-- 2. Информационные чипсы (height="24") -->
 <img src="https://img.shields.io/badge/status-stable-09090b?style=for-the-badge&labelColor=000000" height="24" />
-<img src="https://img.shields.io/badge/version-1.0.0-09090b?style=for-the-badge&labelColor=000000" height="24" />
+<img src="https://img.shields.io/badge/version-1.1.6-09090b?style=for-the-badge&labelColor=000000" height="24" />
 <img src="https://img.shields.io/badge/platform-Android_%7C_Desktop_%7C_iOS_%7C_Web-09090b?style=for-the-badge&labelColor=000000" height="24" />
 <img src="https://img.shields.io/badge/license-MIT-09090b?style=for-the-badge&labelColor=000000" height="24" />
 
@@ -33,46 +33,53 @@
 
 ### О проекте
 
-**Compose Foundation** — высокопроизводительная библиотека общего назначения, созданная инженерами WHAT Technologies для ускорения и стандартизации разработки кроссплатформенных приложений на Kotlin Multiplatform (Android, JVM Desktop, iOS, WebAssembly).
+**Compose Foundation** — высокопроизводительная библиотека общего назначения и архитектурный фундамент приложений организации WHAT Technologies. Создана для стандартизации и ускорения разработки на Kotlin Multiplatform и Compose Multiplatform с поддержкой Android, JVM Desktop (Windows, macOS, Linux), Apple iOS (arm64, simulator, x64) и браузера через WebAssembly (`wasmJs`).
 
-Библиотека инкапсулирует проверенные практикой архитектурные паттерны: безопасное хранилище настроек с аппаратным шифрованием (Android Keystore), React-style хуки состояния для Compose (`useState`, `useChange`), полнофункциональную подсистему автообновлений через GitHub Releases, инспектор сетевого трафика Ktor и устойчивый к bootloop перехватчик сбоев.
+Библиотека объединяет проверенные практикой архитектурные решения: безопасное хранилище настроек с аппаратным шифрованием (Android Keystore), React-style реактивные хуки состояния (`useState`, `useChange`), типобезопасную навигацию с поддержкой полноэкранных диалогов и шторок, инспектор сетевого трафика Ktor, автоматические обновления и мониторинг доступности внешних сервисов.
 
 #### Ключевые возможности
 
-* **Полная мультиплатформенность** — единый API и скомпилированные таргеты для Android (AAR), JVM Desktop, iOS (arm64, simulator, x64) и Wasm Browser.
-* **Модульная архитектура** — подключайте только необходимые компоненты (`state`, `preferences`, `network`, `ui`, `updater`, `crash`) или мета-пакет `compose-foundation`.
-* **DX-ориентированные реактивные хуки** — эргономичные примитивы `useState`, `useChange`, `useEffect` и `freeze` для быстрого прототипирования и декларативного управления состоянием.
-* **Защищенные настройки (Secure Key-Value)** — реактивное хранилище на базе AES-GCM с интеграцией Android Keystore и JSON-персистентностью на Desktop/Web.
-* **Безопасные обновления** — автоматическая проверка релизов, параллельное скачивание с поддержкой докачки и валидация целостности APK перед установкой.
-* **Инспектор трафика и мониторинг** — перехватчик сетевых вызовов Ktor с защитой от утечек авторизационных токенов и защитой от OOM.
-* **Отказоустойчивость (Crash Protection)** — перехват необработанных исключений с детекцией цикличных падений (bootloop) и безопасной ротацией логов.
+* **Полная мультиплатформенность** — единый унифицированный API для Android (AAR), JVM Desktop, iOS и WebAssembly.
+* **Модульная архитектура** — возможность подключать компоненты точечно (`core`, `navigation`, `state`, `ui`, `network`, `updater`, `preferences`, `scraper`, `healthcheck`, `delivery`) либо использовать umbrella-артефакт `compose-foundation`.
+* **DX-ориентированные реактивные хуки** — лаконичные примитивы `useState`, `useChange`, `useInterval`, `useTimeout`, `useSave` и `useRestore` для декларативного управления жизненным циклом и состоянием UI.
+* **Типобезопасная навигация** — `NavigationHost` с регистрацией экранов без рефлексии, динамический `RootNavigationContext`, навигационные панели (`BottomNavBar`), модальные шторки и глобальные стековые диалоги.
+* **Защищенные настройки (Secure Key-Value)** — реактивное хранилище на базе AES-GCM с интеграцией аппаратного Android Keystore и JSON-персистентностью на Desktop/Web.
+* **Инспектор трафика и мониторинг** — потокобезопасный перехватчик сетевых вызовов Ktor (`NetworkMonitorPlugin`) с санитизацией чувствительных заголовков и защитой от OOM.
+* **Надежные обновления и дистрибуция** — клиенты проверки релизов через GitHub Releases и RuStore, параллельное скачивание с поддержкой возобновления и проверка целостности APK.
+* **Парсинг и проверка работоспособности сервисов** — готовые модули веб-скрапинга (`foundation-scraper` на базе Ksoup) и мониторинга сетевых эндпоинтов (`foundation-healthcheck`, `foundation-delivery`).
 
 ---
 
 ### Архитектура и модули
 
-Модульная структура позволяет гибко управлять зависимостями и не перегружать конечное приложение сторонними библиотеками:
+Модульная структура позволяет гибко управлять зависимостями и подключать только необходимый функционал:
 
 ```mermaid
 graph TD
     subgraph Meta["Мета-пакет"]
-        ALL["compose-foundation"]
+        ALL["compose-foundation<br/><i>Включает все модули транзитивно</i>"]
     end
 
     subgraph CoreLayer["Базовый слой"]
-        CORE["foundation-core<br/><i>UIController, Logging, Platform, Coroutines</i>"]
+        CORE["foundation-core<br/><i>UIController, Logging, Auditor, Platform, Coroutines</i>"]
     end
 
-    subgraph StateLayer["Состояние и Хранение"]
+    subgraph StateAndDataLayer["Состояние и Хранилище"]
         STATE["foundation-state<br/><i>useState, useChange, useInterval, Controllers</i>"]
-        PREF["foundation-preferences<br/><i>PreferenceStorage, Keystore AES-GCM</i>"]
+        PREF["foundation-preferences<br/><i>PreferenceStorage, Android Keystore AES-GCM</i>"]
     end
 
-    subgraph FeatureLayer["Функциональные сервисы"]
-        UI["foundation-ui<br/><i>Components, Icons, Themes, LiquidBackground</i>"]
-        NAV["foundation-navigation<br/><i>Navigator, NavHost, BottomNavBar, Sheets, Dialogs</i>"]
-        NET["foundation-network<br/><i>NetworkMonitor, Ktor Logging Plugin</i>"]
-        UPDATER["foundation-updater<br/><i>GithubUpdateService, APK Manager</i>"]
+    subgraph UiAndNavigationLayer["Интерфейс и Навигация"]
+        UI["foundation-ui<br/><i>Icons, Themes, Base Components, LiquidBackground</i>"]
+        NAV["foundation-navigation<br/><i>NavigationHost, BottomNavBar, Sheets, Dialogs</i>"]
+    end
+
+    subgraph NetworkAndServicesLayer["Сетевой стек и Сервисы"]
+        NET["foundation-network<br/><i>NetworkMonitor, Ktor NetworkMonitorPlugin</i>"]
+        SCRAPER["foundation-scraper<br/><i>Ksoup HTML Scraper, Multiplatform Document Parser</i>"]
+        HEALTH["foundation-healthcheck<br/><i>Healthcheck Service, UI Ping & Latency Monitors</i>"]
+        DELIVERY["foundation-delivery<br/><i>Delivery Engine, Remote Sync & Cache</i>"]
+        UPDATER["foundation-updater<br/><i>GitHubUpdateService, APK Manager, Downloader</i>"]
         RUSTORE["foundation-updater-rustore<br/><i>RuStoreUpdateManager</i>"]
         FIREBASE["foundation-firebase<br/><i>FirebaseCrashReporter, FirebaseAnalytics</i>"]
         CRASH["foundation-crash<br/><i>CrashHandler, Bootloop Guard, CrashScreen</i>"]
@@ -84,6 +91,9 @@ graph TD
     ALL --> UI
     ALL --> NAV
     ALL --> NET
+    ALL --> SCRAPER
+    ALL --> HEALTH
+    ALL --> DELIVERY
     ALL --> UPDATER
     ALL --> RUSTORE
     ALL --> FIREBASE
@@ -98,6 +108,16 @@ graph TD
     NAV --> CORE
     NAV --> UI
     NET --> CORE
+    SCRAPER --> CORE
+    SCRAPER --> NET
+    HEALTH --> CORE
+    HEALTH --> UI
+    HEALTH --> NET
+    DELIVERY --> CORE
+    DELIVERY --> UI
+    DELIVERY --> NET
+    DELIVERY --> PREF
+    DELIVERY --> UPDATER
     UPDATER --> CORE
     UPDATER --> UI
     RUSTORE --> UPDATER
@@ -106,19 +126,24 @@ graph TD
     CRASH --> UI
 ```
 
-| Модуль | Описание | Основные сущности |
-| :--- | :--- | :--- |
-| **`:foundation-core`** | Чистое ядро архитектуры, логирование, MVI-контроллер, утилиты | `UIController`, `AppLogger`, `Auditor`, `TimeUtils`, `AppUtils` |
-| **`:foundation-state`** | Реактивные хуки и контроллеры оконных состояний | `useState`, `useChange`, `useInterval`, `DialogController`, `SheetController` |
-| **`:foundation-preferences`** | Потокобезопасное хранилище с кэшированием и AES-GCM | `PreferenceStorage`, `AndroidPreferenceEncryptor`, `KeyValueStorage` |
-| **`:foundation-ui`** | Базовые компоненты, анимации, темы и иконки | `SearchBox`, `StyledTextField`, `LiquidBackground`, `WHATIcons` |
-| **`:foundation-navigation`** | Типобезопасная KMP-навигация, шторки, Bottom/SideBar | `Navigator`, `NavigationHost`, `BottomNavBar`, `SheetNavigator`, `ProvideGlobalDialog` |
-| **`:foundation-network`** | Потокобезопасный инспектор HTTP-трафика Ktor | `NetworkMonitor`, `NetworkRequest`, `NetworkMonitorPlugin` |
-| **`:foundation-updater`** | KMP-автообновление приложений с GitHub | `GitHubUpdateService`, `GitHubUpdateManager`, `DownloadState` |
-| **`:foundation-updater-rustore`** | Опциональный адаптер автообновлений RuStore | `RuStoreUpdateManager` |
-| **`:foundation-firebase`** | Опциональный адаптер Firebase Analytics & Crashlytics | `FirebaseAnalyticsTracker`, `FirebaseCrashReporter` |
-| **`:foundation-crash`** | Перехватчик крашей и экран отчета об ошибке | `CrashHandler`, `CurrentActivityHolder`, `CrashScreen` |
-| **`:compose-foundation`** | Umbrella-артефакт (включает все модули транзитивно) | `ComposeFoundation` |
+#### Спецификация модулей
+
+| Модуль | Артефакт | Описание | Ключевые классы и API |
+| :--- | :--- | :--- | :--- |
+| **`:foundation-core`** | `app.what.foundation:foundation-core` | Архитектурное ядро, MVI-контроллеры, платформенные утилиты и аудит логов | `UIController`, `AppLogger`, `Auditor`, `TimeUtils`, `Platform` |
+| **`:foundation-state`** | `app.what.foundation:foundation-state` | Реактивные хуки состояния и контроллеры модальных окон | `useState`, `useChange`, `useInterval`, `useSave`, `DialogController`, `SheetController` |
+| **`:foundation-preferences`** | `app.what.foundation:foundation-preferences` | Реактивное хранилище настроек с аппаратным шифрованием Keystore | `PreferenceStorage`, `AndroidPreferenceEncryptor`, `KeyValueStorage` |
+| **`:foundation-ui`** | `app.what.foundation:foundation-ui` | UI-примитивы, набор векторных иконок, темы оформления и эффекты | `SearchBox`, `StyledTextField`, `LiquidBackground`, `WHATIcons` |
+| **`:foundation-navigation`** | `app.what.foundation:foundation-navigation` | Модульная навигация для Compose Multiplatform, шторки, панели и диалоги | `Navigator`, `NavigationHost`, `BottomNavBar`, `ProvideGlobalDialog`, `ProvideGlobalSheet` |
+| **`:foundation-network`** | `app.what.foundation:foundation-network` | Потокобезопасный инспектор сетевых запросов и Ktor плагин | `NetworkMonitor`, `NetworkRequest`, `NetworkMonitorPlugin` |
+| **`:foundation-scraper`** | `app.what.foundation:foundation-scraper` | KMP-парсер веб-страниц на базе легковесного Ksoup-lite | `HtmlDocument`, `Element`, `KsoupParser` |
+| **`:foundation-healthcheck`** | `app.what.foundation:foundation-healthcheck` | Мониторинг доступности и времени отклика внешних серверов и эндпоинтов | `HealthcheckClient`, `ServiceHealth`, `HealthIndicator` |
+| **`:foundation-delivery`** | `app.what.foundation:foundation-delivery` | Механизм фоновой доставки и синхронизации локального кэша | `DeliveryEngine`, `SyncCoordinator`, `RemoteCacheManager` |
+| **`:foundation-updater`** | `app.what.foundation:foundation-updater` | Автообновление приложений через GitHub Releases | `GitHubUpdateService`, `GitHubUpdateManager`, `DownloadState` |
+| **`:foundation-updater-rustore`** | `app.what.foundation:foundation-updater-rustore` | Адаптер автообновлений через официальный RuStore SDK | `RuStoreUpdateManager` |
+| **`:foundation-firebase`** | `app.what.foundation:foundation-firebase` | Мультиплатформенный фасад для Firebase Analytics и Crashlytics | `FirebaseAnalyticsTracker`, `FirebaseCrashReporter` |
+| **`:foundation-crash`** | `app.what.foundation:foundation-crash` | Перехватчик сбоев, защита от bootloop и экран отчета об ошибке | `CrashHandler`, `CurrentActivityHolder`, `CrashScreen` |
+| **`:compose-foundation`** | `app.what.foundation:compose-foundation` | Мета-пакет (Umbrella), включающий все модули библиотеки | Транзитивный доступ ко всем модулям экосистемы |
 
 ---
 
@@ -126,7 +151,7 @@ graph TD
 
 #### 1. Настройка репозитория GitHub Packages
 
-Добавьте репозиторий GitHub Packages организации `whatrushki` в `settings.gradle.kts`:
+Добавьте репозиторий GitHub Packages организации `whatrushki` в ваш `settings.gradle.kts`:
 
 ```kotlin
 dependencyResolutionManagement {
@@ -136,119 +161,73 @@ dependencyResolutionManagement {
         maven {
             url = uri("https://maven.pkg.github.com/whatrushki/compose-foundation")
             credentials {
-                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
-                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+                username = providers.gradleProperty("gpr.user").orNull 
+                    ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull 
+                    ?: System.getenv("GITHUB_TOKEN")
             }
         }
     }
 }
 ```
 
-#### 2. Подключение зависимостей
+#### 2. Подключение модулей
 
-Подключите полный комплект или отдельные модули в вашем `build.gradle.kts`:
+Подключите полный комплект или отдельные модули в вашем `build.gradle.kts` (в блоке `commonMain.dependencies`):
 
 ```kotlin
 // Полный комплект всех компонентов:
-implementation("app.what.foundation:compose-foundation:1.0.0")
+implementation("app.what.foundation:compose-foundation:1.1.6")
 
 // Или точечно по модулям:
-implementation("app.what.foundation:foundation-state:1.0.0")
-implementation("app.what.foundation:foundation-preferences:1.0.0")
-implementation("app.what.foundation:foundation-ui:1.0.0")
+implementation("app.what.foundation:foundation-core:1.1.6")
+implementation("app.what.foundation:foundation-navigation:1.1.6")
+implementation("app.what.foundation:foundation-state:1.1.6")
+implementation("app.what.foundation:foundation-preferences:1.1.6")
+implementation("app.what.foundation:foundation-ui:1.1.6")
+implementation("app.what.foundation:foundation-network:1.1.6")
+implementation("app.what.foundation:foundation-scraper:1.1.6")
+implementation("app.what.foundation:foundation-healthcheck:1.1.6")
+implementation("app.what.foundation:foundation-delivery:1.1.6")
+implementation("app.what.foundation:foundation-updater:1.1.6")
 ```
 
 ---
 
-### Практические примеры
+### Примеры использования
 
 #### 1. Реактивные хуки состояния (`foundation-state`)
 
-Упрощают управление локальным состоянием и отслеживание изменений без громоздких boilerplate-конструкций:
+Упрощают декларативное управление локальным состоянием без лишнего boilerplate-кода:
 
 ```kotlin
 @Composable
-fun CounterComponent() {
-    var count by useState(0)
+fun SearchBar() {
+    var query by useState("")
 
     // Автоматическая реакция на изменение состояния
-    useChange(count) {
-        println("Счетчик изменился: $count")
+    useChange(query) {
+        println("Поисковый запрос изменился: $query")
     }
 
-    Button(onClick = { count++ }) {
-        Text("Нажато: $count")
-    }
+    StyledTextField(
+        value = query,
+        onValueChange = { query = it },
+        placeholder = "Поиск..."
+    )
 }
 ```
 
-#### 2. Безопасное хранилище настроек (`foundation-preferences`)
+#### 2. Модульная навигация (`foundation-navigation`)
 
-Поддержка шифрования AES-GCM (Android Keystore), сериализации произвольных data-классов и мгновенной реактивности в Compose:
+Типобезопасная навигация с регистрацией экранов и поддержкой глобальных диалогов и шторок:
 
 ```kotlin
 @Serializable
-data class UserProfile(val name: String, val role: String)
-
-object Settings : PreferenceStorage(AndroidKeyValueStorage(context, AndroidPreferenceEncryptor())) {
-    var isDarkTheme by boolean("dark_theme", defaultValue = false)
-    var profile by model("user_profile", defaultValue = UserProfile("Guest", "User"))
-}
-
-// Использование в Composable:
-@Composable
-fun ProfileHeader() {
-    val isDark by Settings::isDarkTheme.collect()
-    Text("Текущая тема: ${if (isDark) "Тёмная" else "Светлая"}")
-}
-```
-
-#### 3. Автообновления через GitHub Releases (`foundation-updater`)
-
-Проверка обновлений и безопасная установка APK:
-
-```kotlin
-val updateService = GithubUpdateService(
-    repoOwner = "whatrushki",
-    repoName = "schedule",
-    currentVersion = "1.0.0"
-)
-
-scope.launch {
-    when (val result = updateService.checkUpdate()) {
-        is UpdateResult.NewUpdate -> {
-            println("Доступна новая версия: ${result.version}")
-            // Запуск скачивания с отображением прогресса
-        }
-        is UpdateResult.NoUpdate -> println("Установлена актуальная версия")
-        is UpdateResult.Error -> println("Ошибка проверки: ${result.message}")
-    }
-}
-```
-
-#### 4. Инспектор трафика Ktor (`foundation-network`)
-
-Подключение мониторинга к сетевому клиенту:
-
-```kotlin
-val client = HttpClient {
-    install(NetworkMonitor.Plugin) {
-        maxMemoryLogs = 200
-        sanitizeHeaders = listOf("Authorization", "Cookie")
-    }
-}
-```
-
-#### 5. Мультиплатформенная навигация и Bottom/SideBar (`foundation-navigation`)
-
-Типобезопасная навигация без утечек памяти и с бесшовной поддержкой вложенных графов, глобальных диалогов и шторок:
-
-```kotlin
-@Serializable
-data object HomeRoute : NavProvider()
+data object MainRoute : NavProvider()
 
 val appRegistry: Registry = {
-    register(HomeScreen::class) { HomeScreen(it) }
+    register(MainScreen::class) { MainScreen(it) }
 }
 
 @Composable
@@ -256,10 +235,43 @@ fun App() {
     ProvideGlobalDialog {
         ProvideGlobalSheet {
             NavigationHost(
-                start = HomeRoute,
+                start = MainRoute,
                 registry = appRegistry
             )
         }
+    }
+}
+```
+
+#### 3. Безопасное хранилище настроек (`foundation-preferences`)
+
+Поддержка шифрования AES-GCM (Android Keystore), сериализации моделей и реактивности в Compose:
+
+```kotlin
+@Serializable
+data class UserProfile(val name: String, val role: String)
+
+object AppSettings : PreferenceStorage(KeyValueStorageProvider.create()) {
+    var isDarkTheme by boolean("dark_theme", defaultValue = false)
+    var profile by model("user_profile", defaultValue = UserProfile("Гость", "Пользователь"))
+}
+
+@Composable
+fun ThemeToggle() {
+    val isDark by AppSettings::isDarkTheme.collect()
+    Switch(checked = isDark, onCheckedChange = { AppSettings.isDarkTheme = it })
+}
+```
+
+#### 4. Инспектор трафика Ktor (`foundation-network`)
+
+Подключение мониторинга к сетевому клиенту Ktor:
+
+```kotlin
+val client = HttpClient {
+    install(NetworkMonitor.Plugin) {
+        maxMemoryLogs = 200
+        sanitizeHeaders = listOf("Authorization", "Cookie")
     }
 }
 ```
@@ -290,8 +302,8 @@ fun App() {
 
 ### Обратная связь и участие
 
-* Сообщения об ошибках и предложения: [GitHub Issues](https://github.com/whatrushki/compose-foundation/issues).
-* Официальные каналы коммуникации и сообщество: [Telegram @whatrushki](https://t.me/whatrushki).
+* Баг-трекер и предложения: [GitHub Issues](https://github.com/whatrushki/compose-foundation/issues).
+* Официальные каналы коммуникации: [Telegram @whatrushki](https://t.me/whatrushki).
 
 <br />
 
