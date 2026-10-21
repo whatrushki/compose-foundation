@@ -2,20 +2,15 @@ package app.what.foundation.delivery.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.what.foundation.delivery.model.DeliveryNotification
@@ -32,19 +27,14 @@ fun DeliveryBanner(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSurvey) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
-        else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
-        border = BorderStroke(
-            1.dp,
-            if (isSurvey) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)
-            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
-        )
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp)
         ) {
             // Header: Category Badge + Dismiss
             Row(
@@ -54,21 +44,16 @@ fun DeliveryBanner(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (isSurvey) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                    color = if (isSurvey) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = if (isSurvey) "📋 Опрос" else "✨ Важное",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSurvey) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Text(
+                        text = if (isSurvey) "📋 Опрос" else "✨ Новость",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSurvey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
 
                 if (notification.dismissible) {
@@ -117,10 +102,10 @@ fun DeliveryBanner(
                 ) {
                     Button(
                         onClick = { onActionClick(notification.actionUrl) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isSurvey) MaterialTheme.colorScheme.tertiary
-                            else MaterialTheme.colorScheme.primary
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {

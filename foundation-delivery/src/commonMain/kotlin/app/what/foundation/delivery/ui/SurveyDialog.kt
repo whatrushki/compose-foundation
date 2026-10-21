@@ -15,8 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -68,64 +69,91 @@ fun SurveyDialog(
     ) {
         Surface(
             modifier = modifier
-                .fillMaxWidth(0.94f)
-                .wrapContentHeight()
-                .padding(vertical = 24.dp),
+                .fillMaxWidth(0.92f)
+                .height(520.dp) // Фиксированная стабильная высота — диалог не скачет при смене слайдов!
+                .padding(vertical = 16.dp),
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
-                // Header: Title and Close button
+                // 1. Верхняя панель (Header)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isSuccess) "Спасибо за участие!" else "Опрос пользователей",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (!isSuccess) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "Вопрос ${pagerState.currentPage + 1} из ${survey.questions.size}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                text = "📋 Опрос",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
+                    }
+
+                    if (!isSuccess) {
+                        Text(
+                            text = "${pagerState.currentPage + 1} из ${survey.questions.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     IconButton(
                         onClick = onDismiss,
                         enabled = !isSubmitting,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Закрыть",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                if (isSuccess) {
-                    // Success View
-                    Column(
+                // Линейный индикатор прогресса под шапкой
+                if (!isSuccess) {
+                    val progress = (pagerState.currentPage + 1f) / survey.questions.size
+                    LinearProgressIndicator(
+                        progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .height(4.dp)
+                            .clip(CircleShape),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                if (isSuccess) {
+                    // 2. Экран успешного завершения
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Box(
                             modifier = Modifier
@@ -141,74 +169,85 @@ fun SurveyDialog(
                                 modifier = Modifier.size(36.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
                         Text(
-                            text = "Ответ успешно отправлен",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Спасибо за ответы!",
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
+
                         Spacer(modifier = Modifier.height(8.dp))
+
                         Text(
-                            text = "Ваш фидбек поможет сделать приложение удобнее для всех студентов и преподавателей.",
+                            text = "Ваш фидбек поможет сделать расписание и экосистему WHAT ещё удобнее и надёжнее.",
                             style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            lineHeight = 20.sp
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Button(
-                            onClick = {
-                                onSubmitSuccess()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("Отлично", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        }
                     }
-                } else {
-                    // Pager with Questions
-                    HorizontalPager(
-                        state = pagerState,
+
+                    Button(
+                        onClick = { onSubmitSuccess() },
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 280.dp, max = 460.dp),
-                        userScrollEnabled = !isSubmitting
-                    ) { page ->
-                        val question = survey.questions[page]
-                        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                        val scale = 1f - (0.08f * pageOffset.absoluteValue).coerceIn(0f, 0.15f)
-                        val alpha = 1f - (0.4f * pageOffset.absoluteValue).coerceIn(0f, 0.5f)
+                            .height(50.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Text(
+                            text = "Готово",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                    }
+                } else {
+                    // 3. Основная контентная область с Pager (занимает всё доступное пространство)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            userScrollEnabled = !isSubmitting
+                        ) { page ->
+                            val question = survey.questions[page]
+                            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            val alpha = 1f - (0.5f * pageOffset.absoluteValue).coerceIn(0f, 0.6f)
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    this.alpha = alpha
-                                }
-                        ) {
-                            QuestionPageContent(
-                                question = question,
-                                currentAnswer = answers[question.id],
-                                onAnswerChanged = { newAns ->
-                                    if (newAns == null) {
-                                        answers.remove(question.id)
-                                    } else {
-                                        answers[question.id] = newAns
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { this.alpha = alpha }
+                            ) {
+                                QuestionPageContent(
+                                    question = question,
+                                    currentAnswer = answers[question.id],
+                                    onAnswerChanged = { newAns ->
+                                        if (newAns == null) {
+                                            answers.remove(question.id)
+                                        } else {
+                                            answers[question.id] = newAns
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
 
-                    errorMessage?.let { err ->
-                        Spacer(modifier = Modifier.height(10.dp))
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = err,
+                            text = errorMessage ?: "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -216,9 +255,9 @@ fun SurveyDialog(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Bottom Navigation Bar
+                    // 4. Фиксированная нижняя панель навигации (Footer)
                     val currentQuestion = survey.questions[pagerState.currentPage]
                     val isCurrentAnswered = remember(currentQuestion, answers[currentQuestion.id]) {
                         if (!currentQuestion.required) true
@@ -240,45 +279,49 @@ fun SurveyDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Back Button
+                        // Кнопка Назад
                         if (pagerState.currentPage > 0) {
-                            IconButton(
+                            TextButton(
                                 onClick = {
                                     scope.launch {
                                         pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                     }
                                 },
                                 enabled = !isSubmitting,
-                                modifier = Modifier.size(48.dp)
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Назад",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Назад",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         } else {
-                            Spacer(modifier = Modifier.size(48.dp))
+                            Spacer(modifier = Modifier.width(70.dp))
                         }
 
-                        // Dot/Pill Indicators (Onboarding style)
+                        // Точки-индикаторы
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            repeat(survey.questions.size) { index ->
-                                val isCurrent = pagerState.currentPage == index
-                                val isAnswered = answers[survey.questions[index].id] != null
-                                val width by animateDpAsState(if (isCurrent) 22.dp else 7.dp)
+                            repeat(survey.questions.size) { idx ->
+                                val isSelected = pagerState.currentPage == idx
+                                val width by animateDpAsState(if (isSelected) 22.dp else 6.dp)
                                 val color by animateColorAsState(
-                                    if (isCurrent) MaterialTheme.colorScheme.primary
-                                    else if (isAnswered) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    if (isSelected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                                 )
 
                                 Box(
                                     modifier = Modifier
-                                        .height(7.dp)
+                                        .height(6.dp)
                                         .width(width)
                                         .clip(CircleShape)
                                         .background(color)
@@ -286,88 +329,97 @@ fun SurveyDialog(
                             }
                         }
 
-                        // Next or Submit Button
-                        AnimatedContent(targetState = isLastPage, label = "SurveyActionBtn") { last ->
-                            if (last) {
-                                Button(
-                                    onClick = {
-                                        if (isCurrentAnswered && !isSubmitting) {
-                                            isSubmitting = true
-                                            errorMessage = null
-                                            scope.launch {
-                                                val answerSubmissions = survey.questions.mapNotNull { q ->
-                                                    val rawVal = answers[q.id] ?: return@mapNotNull null
-                                                    val strVal = when (rawVal) {
-                                                        is List<*> -> rawVal.filterNotNull().joinToString(", ")
-                                                        else -> rawVal.toString()
-                                                    }
-                                                    SurveyAnswerSubmission(
-                                                        questionId = q.id,
-                                                        value = strVal
-                                                    )
+                        // Кнопка Далее / Отправить
+                        if (isLastPage) {
+                            Button(
+                                onClick = {
+                                    if (isCurrentAnswered && !isSubmitting) {
+                                        isSubmitting = true
+                                        errorMessage = null
+                                        scope.launch {
+                                            val answerSubmissions = survey.questions.mapNotNull { q ->
+                                                val rawVal = answers[q.id] ?: return@mapNotNull null
+                                                val strVal = when (rawVal) {
+                                                    is List<*> -> rawVal.filterNotNull().joinToString(", ")
+                                                    else -> rawVal.toString()
                                                 }
-
-                                                val submission = SurveySubmission(
-                                                    surveyId = survey.surveyId,
-                                                    userId = userId,
-                                                    appId = appId,
-                                                    appVersion = appVersion,
-                                                    institution = institution,
-                                                    answers = answerSubmissions
-                                                )
-
-                                                val submitUrl = survey.submitUrl
-                                                    ?: "https://what-assistant.whatrushki-tech.workers.dev/api/surveys/submit"
-
-                                                val res = deliveryClient.submitSurvey(submitUrl, submission)
-                                                isSubmitting = false
-                                                res.fold(
-                                                    onSuccess = { isSuccess = true },
-                                                    onFailure = { err ->
-                                                        errorMessage = err.message ?: "Ошибка отправки ответов"
-                                                    }
+                                                SurveyAnswerSubmission(
+                                                    questionId = q.id,
+                                                    value = strVal
                                                 )
                                             }
+
+                                            val submission = SurveySubmission(
+                                                surveyId = survey.surveyId,
+                                                userId = userId,
+                                                appId = appId,
+                                                appVersion = appVersion,
+                                                institution = institution,
+                                                answers = answerSubmissions
+                                            )
+
+                                            val submitUrl = survey.submitUrl
+                                                ?: "https://what-assistant.whatrushki-tech.workers.dev/api/surveys/submit"
+
+                                            val res = deliveryClient.submitSurvey(submitUrl, submission)
+                                            isSubmitting = false
+                                            res.fold(
+                                                onSuccess = { isSuccess = true },
+                                                onFailure = { err ->
+                                                    errorMessage = err.message ?: "Ошибка отправки ответов"
+                                                }
+                                            )
                                         }
-                                    },
-                                    enabled = isCurrentAnswered && !isSubmitting,
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                                ) {
-                                    if (isSubmitting) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                    } else {
-                                        Text("Отправить", fontWeight = FontWeight.Bold)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
                                     }
-                                }
-                            } else {
-                                FilledIconButton(
-                                    onClick = {
-                                        if (isCurrentAnswered) {
-                                            scope.launch {
-                                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                                            }
-                                        }
-                                    },
-                                    enabled = isCurrentAnswered && !isSubmitting,
-                                    modifier = Modifier.size(48.dp),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
+                                },
+                                enabled = isCurrentAnswered && !isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                if (isSubmitting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                } else {
+                                    Text("Готово", fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = "Далее"
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    if (isCurrentAnswered) {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
+                                    }
+                                },
+                                enabled = isCurrentAnswered && !isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Text("Далее", fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -385,17 +437,21 @@ private fun QuestionPageContent(
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 4.dp, horizontal = 2.dp)
+            .padding(horizontal = 2.dp, vertical = 4.dp)
     ) {
-        // Question Title
-        Row(verticalAlignment = Alignment.Top) {
+        // Заголовок вопроса
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
             Text(
                 text = question.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 22.sp,
                 modifier = Modifier.weight(1f)
             )
             if (question.required) {
@@ -408,8 +464,9 @@ private fun QuestionPageContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
+        // Варианты ответов по типам
         when (question.type) {
             SurveyQuestionType.RATING -> {
                 RatingQuestionView(
@@ -452,6 +509,7 @@ private fun RatingQuestionView(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -461,7 +519,7 @@ private fun RatingQuestionView(
                 val isSelected = selectedRating == rating
                 val bgColor by animateColorAsState(
                     if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                    else MaterialTheme.colorScheme.surfaceContainerHighest
                 )
                 val contentColor by animateColorAsState(
                     if (isSelected) MaterialTheme.colorScheme.onPrimary
@@ -473,36 +531,42 @@ private fun RatingQuestionView(
                     shape = RoundedCornerShape(16.dp),
                     color = bgColor,
                     border = BorderStroke(
-                        1.5.dp,
+                        1.dp,
                         if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
-                    modifier = Modifier.size(54.dp)
+                    modifier = Modifier.size(52.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = rating.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = rating.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentColor
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "1 — Плохо",
+                text = "1 — Совсем плохо",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "5 — Отлично",
+                text = "5 — Отлично!",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -516,23 +580,23 @@ private fun SingleChoiceQuestionView(
     selectedOption: String?,
     onOptionSelected: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             val isSelected = selectedOption == option
             Surface(
                 onClick = { onOptionSelected(option) },
                 shape = RoundedCornerShape(16.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.surfaceContainerLow,
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
                 border = BorderStroke(
-                    1.5.dp,
+                    if (isSelected) 1.5.dp else 1.dp,
                     if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
@@ -540,7 +604,7 @@ private fun SingleChoiceQuestionView(
                         onClick = null,
                         colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = option,
                         style = MaterialTheme.typography.bodyMedium,
@@ -559,7 +623,7 @@ private fun MultiChoiceQuestionView(
     selectedOptions: List<String>,
     onOptionsChanged: (List<String>) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             val isSelected = selectedOptions.contains(option)
             Surface(
@@ -568,17 +632,17 @@ private fun MultiChoiceQuestionView(
                     onOptionsChanged(updated)
                 },
                 shape = RoundedCornerShape(16.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.surfaceContainerLow,
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
                 border = BorderStroke(
-                    1.5.dp,
+                    if (isSelected) 1.5.dp else 1.dp,
                     if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -586,7 +650,7 @@ private fun MultiChoiceQuestionView(
                         onCheckedChange = null,
                         colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = option,
                         style = MaterialTheme.typography.bodyMedium,
@@ -611,18 +675,18 @@ private fun TextQuestionView(
             Text(
                 text = "Напишите ваши впечатления или предложения...",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
         },
         minLines = 4,
-        maxLines = 6,
+        maxLines = 7,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)
         )
     )
 }
