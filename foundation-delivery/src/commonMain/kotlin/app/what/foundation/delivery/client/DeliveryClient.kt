@@ -5,10 +5,14 @@ import app.what.foundation.delivery.model.*
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 
@@ -104,6 +108,19 @@ class DeliveryClient(
             parsed.releases.sortedByDescending { it.versionCode }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    suspend fun submitSurvey(
+        submitUrl: String,
+        submission: SurveySubmission
+    ): Result<Unit> = runCatching {
+        val response = httpClient.post(submitUrl) {
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(SurveySubmission.serializer(), submission))
+        }
+        if (response.status.value !in 200..299) {
+            error("Failed to submit survey: HTTP ${response.status.value}")
         }
     }
 }

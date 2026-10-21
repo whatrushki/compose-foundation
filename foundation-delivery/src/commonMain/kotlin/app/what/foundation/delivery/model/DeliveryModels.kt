@@ -87,3 +87,20 @@ data class ChangelogResponse(
     @SerialName("app_id") val appId: String,
     val releases: List<ChangelogRelease> = emptyList()
 )
+
+@Serializable
+data class SurveyAnswerSubmission(
+    @SerialName("question_id") val questionId: String,
+    val value: String
+)
+
+@Serializable
+data class SurveySubmission(
+    @SerialName("survey_id") val surveyId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("app_id") val appId: String? = null,
+    @SerialName("app_version") val appVersion: String? = null,
+    val institution: String? = null,
+    @SerialName("submitted_at") val submittedAt: String? = null,
+    val answers: List<SurveyAnswerSubmission> = emptyList()
+)
