@@ -7,19 +7,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.MaterialTheme.shapes
+import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.what.foundation.delivery.model.DeliveryNotification
 import app.what.foundation.delivery.model.DeliveryType
+import app.what.foundation.ui.bclick
 
 @Composable
 fun DeliveryNotificationsContent(
@@ -33,10 +37,10 @@ fun DeliveryNotificationsContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(colorScheme.surface)
             .statusBarsPadding()
     ) {
-        // Top App Bar
+        // Шапка со стрелкой назад в едином стиле WHAT (как в UsageStatsDialog / Policy)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -47,21 +51,22 @@ fun DeliveryNotificationsContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Назад",
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = colorScheme.onSurface
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
             Column {
                 Text(
                     text = "Уведомления и опросы",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colorScheme.onSurface
                 )
                 Text(
-                    text = "Новости экосистемы WHAT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "новости экосистемы WHAT",
+                    style = typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = colorScheme.secondary
                 )
             }
         }
@@ -81,32 +86,32 @@ fun DeliveryNotificationsContent(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(64.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .background(colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.NotificationsNone,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(36.dp)
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "Всё прочитано",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Новых уведомлений и активных опросов пока нет. Загляните позже!",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Новых уведомлений и активных опросов пока нет",
+                        style = typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
                         textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 20.sp
+                        color = colorScheme.secondary
                     )
                 }
             }
@@ -115,8 +120,8 @@ fun DeliveryNotificationsContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
             ) {
                 items(notifications, key = { it.id }) { item ->
                     DeliveryBanner(
