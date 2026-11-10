@@ -56,7 +56,8 @@ class GitHubUpdateManager(
         val result = gitHubService.checkForUpdates(
             config.githubOwner,
             config.githubRepo,
-            config.currentVersion
+            config.currentVersion,
+            assetMatcher = { it.endsWith(".apk") && !it.contains("rustore", ignoreCase = true) }
         )
         lastCheckTime = now
         lastResult = result

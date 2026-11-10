@@ -33,6 +33,7 @@ kotlin {
             api(project(":foundation-scraper"))
             api(project(":foundation-healthcheck"))
             api(project(":foundation-delivery"))
+            api(project(":foundation-auth"))
         }
         androidMain.dependencies {
             api(project(":foundation-firebase"))

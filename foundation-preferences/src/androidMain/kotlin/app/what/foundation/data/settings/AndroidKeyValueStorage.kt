@@ -2,8 +2,24 @@ package app.what.foundation.data.settings
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 class AndroidKeyValueStorage(private val prefs: SharedPreferences) : KeyValueStorage {
+    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    override val changes: Flow<String> = _changes.asSharedFlow()
+
+    private val changeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null) {
+            _changes.tryEmit(key)
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(changeListener)
+    }
+
     override fun getString(key: String, defaultValue: String?): String? =
         prefs.getString(key, defaultValue)
 
@@ -13,14 +29,5 @@ class AndroidKeyValueStorage(private val prefs: SharedPreferences) : KeyValueSto
         }
     }
 
-    private var changeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-
-    override fun setOnChangeListener(listener: (key: String) -> Unit) {
-        changeListener?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
-        val newListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            key?.let(listener)
-        }
-        changeListener = newListener
-        prefs.registerOnSharedPreferenceChangeListener(newListener)
-    }
+    override fun setOnChangeListener(listener: (key: String) -> Unit) {}
 }

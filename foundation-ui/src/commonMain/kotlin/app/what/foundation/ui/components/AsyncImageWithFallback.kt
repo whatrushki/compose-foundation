@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +34,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.what.foundation.services.AppLogger.Companion.Auditor
 import app.what.foundation.ui.Gap
 import app.what.foundation.ui.applyIf
 import app.what.foundation.ui.bclick
+import app.what.foundation.ui.controllers.rememberDialogController
 import app.what.foundation.ui.useState
 import app.what.foundation.utils.LogCat
 import app.what.foundation.utils.LogScope
@@ -67,7 +67,7 @@ fun AsyncImageWithFallback(
         return
     }
 
-    var showFullScreen by useState(false)
+    val dialog = rememberDialogController()
     val context = LocalPlatformContext.current
     
     SubcomposeAsyncImage(
@@ -92,7 +92,14 @@ fun AsyncImageWithFallback(
             is AsyncImagePainter.State.Success -> {
                 SubcomposeAsyncImageContent(
                     modifier = Modifier.applyIf(enableDetailView) {
-                        bclick { showFullScreen = true }
+                        bclick {
+                            dialog.open(full = true) {
+                                FullScreenImageViewer(
+                                    url = url,
+                                    onDismiss = { dialog.close() }
+                                )
+                            }
+                        }
                     }
                 )
             }
@@ -117,32 +124,20 @@ fun AsyncImageWithFallback(
                 )
             }
         }
-        
-        if (showFullScreen) {
-            FullScreenImageDialog(
-                url = url,
-                onDismiss = { showFullScreen = false }
-            )
-        }
     }
 }
 
 @Composable
-private fun FullScreenImageDialog(
+private fun FullScreenImageViewer(
     url: String?,
     onDismiss: () -> Unit
-) = Dialog(
-    onDismissRequest = onDismiss,
-    properties = DialogProperties(
-        usePlatformDefaultWidth = false
-    )
 ) {
     val context = LocalPlatformContext.current
     
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colorScheme.surface)
             .bclick { onDismiss() }
     ) {
         ZoomableBox(
@@ -169,7 +164,6 @@ private fun FullScreenImageDialog(
             }
         }
         
-        
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -183,7 +177,7 @@ private fun FullScreenImageDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(colorScheme.surfaceContainerHigh)
                     .bclick {
                         url?.let {
                             val id = kotlin.random.Random.nextInt(100000, 999999)
@@ -194,22 +188,22 @@ private fun FullScreenImageDialog(
                             )
                         }
                     }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = "Загрузить",
-                    tint = Color.White,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .padding(6.dp)
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
                 )
+                
+                Gap(4)
                 
                 Text(
                     text = "Загрузить",
-                    color = Color.White
+                    color = colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge
                 )
-                
-                Gap(8)
             }
             
             Row(
@@ -217,16 +211,15 @@ private fun FullScreenImageDialog(
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(colorScheme.surfaceContainerHigh)
                     .bclick(block = onDismiss)
+                    .padding(8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Закрыть",
-                    tint = Color.White,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .padding(6.dp)
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

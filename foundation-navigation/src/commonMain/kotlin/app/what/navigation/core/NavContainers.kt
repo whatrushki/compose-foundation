@@ -72,6 +72,7 @@ fun NavSheetHost(
                 sheetState = sheetState,
                 modifier = modifier
             ) {
+                PlatformSheetDecor()
                 Box(
                     modifier = if (isFull) Modifier.fillMaxWidth().fillMaxHeight(0.92f)
                     else Modifier.fillMaxWidth()

@@ -81,7 +81,7 @@ class DeliveryClient(
             if (targeting.appIds.isNotEmpty() && !targeting.appIds.contains(appContext.appId)) return@filter false
             targeting.minVersionCode?.let { if (appContext.versionCode < it) return@filter false }
             targeting.maxVersionCode?.let { if (appContext.versionCode > it) return@filter false }
-            if (targeting.institutions.isNotEmpty() && appContext.institutionId.isNotBlank() && !targeting.institutions.contains(appContext.institutionId)) return@filter false
+            if (targeting.institutions.isNotEmpty() && (appContext.institutionId.isBlank() || !targeting.institutions.contains(appContext.institutionId))) return@filter false
             if (targeting.platforms.isNotEmpty() && !targeting.platforms.contains(appContext.platform)) return@filter false
             if (targeting.languages.isNotEmpty() && !targeting.languages.contains(appContext.language)) return@filter false
 
@@ -89,7 +89,7 @@ class DeliveryClient(
         }
     }
 
-    private fun getDismissedIds(): Set<String> {
+    fun getDismissedIds(): Set<String> {
         val raw = storage.getString("delivery_dismissed_ids") ?: ""
         return if (raw.isBlank()) emptySet() else raw.split(",").toSet()
     }
@@ -97,6 +97,26 @@ class DeliveryClient(
     fun dismissNotification(id: String) {
         val updated = getDismissedIds() + id
         storage.putString("delivery_dismissed_ids", updated.joinToString(","))
+    }
+
+    fun dismissAllNotifications(ids: Collection<String>) {
+        val updated = getDismissedIds() + ids
+        storage.putString("delivery_dismissed_ids", updated.joinToString(","))
+    }
+
+    fun getReadNotificationIds(): Set<String> {
+        val raw = storage.getString("delivery_read_ids") ?: ""
+        return if (raw.isBlank()) emptySet() else raw.split(",").toSet()
+    }
+
+    fun markNotificationAsRead(id: String) {
+        val updated = getReadNotificationIds() + id
+        storage.putString("delivery_read_ids", updated.joinToString(","))
+    }
+
+    fun markAllNotificationsAsRead(ids: Collection<String>) {
+        val updated = getReadNotificationIds() + ids
+        storage.putString("delivery_read_ids", updated.joinToString(","))
     }
 
     suspend fun fetchChangelog(appId: String = "schedule"): List<ChangelogRelease> {

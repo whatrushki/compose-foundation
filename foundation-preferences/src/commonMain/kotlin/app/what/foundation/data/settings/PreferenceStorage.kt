@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.what.foundation.ui.useState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -28,13 +29,15 @@ interface Named {
 interface KeyValueStorage {
     fun getString(key: String, defaultValue: String? = null): String?
     fun putString(key: String, value: String?)
-    fun setOnChangeListener(listener: (key: String) -> Unit)
+    val changes: Flow<String>
+    fun setOnChangeListener(listener: (key: String) -> Unit) {}
 }
 
 class MemoryKeyValueStorage(
     private val map: MutableMap<String, String?> = mutableMapOf()
 ) : KeyValueStorage {
-    private var listener: ((String) -> Unit)? = null
+    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    override val changes: Flow<String> = _changes.asSharedFlow()
 
     override fun getString(key: String, defaultValue: String?): String? {
         return map[key] ?: defaultValue
@@ -42,12 +45,10 @@ class MemoryKeyValueStorage(
 
     override fun putString(key: String, value: String?) {
         if (value == null) map.remove(key) else map[key] = value
-        listener?.invoke(key)
+        _changes.tryEmit(key)
     }
 
-    override fun setOnChangeListener(listener: (key: String) -> Unit) {
-        this.listener = listener
-    }
+    override fun setOnChangeListener(listener: (key: String) -> Unit) {}
 }
 
 interface PreferenceEncryptor {
@@ -59,13 +60,7 @@ abstract class PreferenceStorage(
     protected val storage: KeyValueStorage,
     private val encryptor: PreferenceEncryptor? = null,
 ) {
-    private val preferencesFlow = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
-
-    init {
-        storage.setOnChangeListener { key ->
-            preferencesFlow.tryEmit(key)
-        }
-    }
+    private val preferencesFlow: Flow<String> = storage.changes
 
     fun <T : Any> createValue(
         key: String,
@@ -111,7 +106,7 @@ abstract class PreferenceStorage(
 
     class Value<T : Any>(
         private val storage: KeyValueStorage,
-        private val preferencesFlow: MutableSharedFlow<String>,
+        private val preferencesFlow: Flow<String>,
         val key: String,
         private val defaultValue: T?,
         private val serializer: KSerializer<T>,

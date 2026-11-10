@@ -1,5 +1,6 @@
 package app.what.foundation.delivery.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,12 +8,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.shapes
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,15 +24,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.what.foundation.delivery.model.DeliveryNotification
 import app.what.foundation.delivery.model.DeliveryType
-import app.what.foundation.ui.bclick
 
 @Composable
 fun DeliveryNotificationsContent(
     notifications: List<DeliveryNotification>,
+    readNotificationIds: Set<String> = emptySet(),
     onNotificationDismiss: (String) -> Unit,
+    onClearAll: (() -> Unit)? = null,
     onSurveyClick: (DeliveryNotification) -> Unit,
     onActionClick: (String) -> Unit,
     onClose: () -> Unit,
@@ -40,7 +44,7 @@ fun DeliveryNotificationsContent(
             .background(colorScheme.surface)
             .statusBarsPadding()
     ) {
-        // Шапка со стрелкой назад в едином стиле WHAT (как в UsageStatsDialog / Policy)
+        // Шапка со стрелкой назад и кнопкой очистки
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -55,7 +59,7 @@ fun DeliveryNotificationsContent(
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Уведомления и опросы",
                     style = typography.titleLarge,
@@ -68,6 +72,15 @@ fun DeliveryNotificationsContent(
                     fontFamily = FontFamily.Monospace,
                     color = colorScheme.secondary
                 )
+            }
+            if (notifications.isNotEmpty() && onClearAll != null) {
+                IconButton(onClick = onClearAll) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = "Очистить всё",
+                        tint = colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -124,19 +137,53 @@ fun DeliveryNotificationsContent(
                 contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
             ) {
                 items(notifications, key = { it.id }) { item ->
-                    DeliveryBanner(
-                        notification = item,
-                        onActionClick = { url ->
-                            if (item.type == DeliveryType.SURVEY && item.survey != null) {
-                                onSurveyClick(item)
-                            } else if (!url.isNullOrBlank()) {
-                                onActionClick(url)
-                            }
-                        },
-                        onDismissClick = {
-                            onNotificationDismiss(item.id)
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.EndToStart) {
+                                onNotificationDismiss(item.id)
+                                true
+                            } else false
                         }
                     )
+
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = true,
+                        backgroundContent = {
+                            val color by animateColorAsState(
+                                if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart)
+                                    colorScheme.errorContainer
+                                else colorScheme.surfaceContainer
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(shapes.large)
+                                    .background(color)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Удалить",
+                                    tint = colorScheme.error
+                                )
+                            }
+                        }
+                    ) {
+                        DeliveryBanner(
+                            notification = item,
+                            isRead = readNotificationIds.contains(item.id),
+                            onActionClick = { url ->
+                                if (item.type == DeliveryType.SURVEY && item.survey != null) {
+                                    onSurveyClick(item)
+                                } else if (!url.isNullOrBlank()) {
+                                    onActionClick(url)
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

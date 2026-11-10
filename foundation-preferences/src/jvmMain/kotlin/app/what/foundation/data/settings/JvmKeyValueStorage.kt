@@ -1,5 +1,8 @@
 package app.what.foundation.data.settings
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -11,7 +14,8 @@ class JvmKeyValueStorage(
 ) : KeyValueStorage {
     constructor(file: File) : this(appName = file.nameWithoutExtension, file = file)
     private val map = ConcurrentHashMap<String, String>()
-    private var changeListener: ((String) -> Unit)? = null
+    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    override val changes: Flow<String> = _changes.asSharedFlow()
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
     init {
@@ -44,10 +48,8 @@ class JvmKeyValueStorage(
             map[key] = value
         }
         persist()
-        changeListener?.invoke(key)
+        _changes.tryEmit(key)
     }
 
-    override fun setOnChangeListener(listener: (key: String) -> Unit) {
-        changeListener = listener
-    }
+    override fun setOnChangeListener(listener: (key: String) -> Unit) {}
 }

@@ -8,20 +8,23 @@ fun getInstallSource(context: Context): InstallSource {
     val pm = context.packageManager
     val packageName = context.packageName
 
-    val source = try {
+    val isRuStore = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // Android 11+
-            val installSourceInfo: InstallSourceInfo = pm.getInstallSourceInfo(packageName)
-            installSourceInfo.installingPackageName
+            val info = pm.getInstallSourceInfo(packageName)
+            val initiating = info.initiatingPackageName
+            val installing = info.installingPackageName
+            val originating = info.originatingPackageName
+
+            initiating == "ru.vk.store" || installing == "ru.vk.store" || originating == "ru.vk.store" ||
+            initiating == "com.vk.store" || installing == "com.vk.store" || originating == "com.vk.store"
         } else {
             @Suppress("DEPRECATION")
-            pm.getInstallerPackageName(packageName)
+            val installer = pm.getInstallerPackageName(packageName)
+            installer == "ru.vk.store" || installer == "com.vk.store"
         }
     } catch (e: Exception) {
-        null
+        false
     }
 
-    return when {
-        source == "ru.vk.store" -> InstallSource.RuStore
-        else -> InstallSource.APK
-    }
+    return if (isRuStore) InstallSource.RuStore else InstallSource.APK
 }

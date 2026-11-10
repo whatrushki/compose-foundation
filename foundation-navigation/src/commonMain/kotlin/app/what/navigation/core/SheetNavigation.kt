@@ -117,6 +117,9 @@ interface SheetProvider {
     val cancellable: Boolean
 }
 
+@Composable
+expect fun PlatformSheetDecor()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProvideGlobalSheet(
@@ -152,6 +155,7 @@ fun ProvideGlobalSheet(
             onDismissRequest = controller::close,
             sheetState = state
         ) {
+            PlatformSheetDecor()
             PlatformBackHandler {
                 if (controller.cancellable) controller.animateClose()
             }
