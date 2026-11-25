@@ -11,11 +11,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.what.foundation.ui.useState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -116,47 +117,34 @@ abstract class PreferenceStorage(
         val isEncrypted: Boolean = false,
         private val encryptor: PreferenceEncryptor? = null,
     ) {
-        private var cachedValue: T? = null
-        private var isCacheLoaded: Boolean = false
+        private val _state: MutableStateFlow<T?> by lazy {
+            MutableStateFlow(readFromStorage())
+        }
 
         operator fun getValue(thisRef: Any?, property: KProperty<*>): T? = get()
         operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T?) = set(value)
 
-        fun get(): T? {
-            if (isCacheLoaded) {
-                return cachedValue
-            }
-            val raw = storage.getString(key, null)
-            if (raw == null) {
-                cachedValue = defaultValue
-                isCacheLoaded = true
-                return defaultValue
-            }
+        private fun readFromStorage(): T? {
+            val raw = storage.getString(key, null) ?: return defaultValue
             val jsonString = if (isEncrypted && encryptor != null) {
                 try {
                     encryptor.decrypt(raw)
                 } catch (e: Exception) {
-                    cachedValue = defaultValue
-                    isCacheLoaded = true
                     return defaultValue
                 }
             } else {
                 raw
             }
-            val decoded = try {
+            return try {
                 Json.decodeFromString(serializer, jsonString)
             } catch (e: Exception) {
                 defaultValue
             }
-            cachedValue = decoded
-            isCacheLoaded = true
-            return decoded
         }
 
-        fun set(value: T?) {
-            cachedValue = value
-            isCacheLoaded = true
+        fun get(): T? = _state.value
 
+        fun set(value: T?) {
             if (value == null) {
                 storage.putString(key, null)
             } else {
@@ -168,30 +156,33 @@ abstract class PreferenceStorage(
                 }
                 storage.putString(key, stored)
             }
+            _state.value = value
         }
 
-        fun observe(): Flow<T?> = preferencesFlow
-            .filter { it == key }
-            .map {
-                isCacheLoaded = false
-                get()
-            }
-            .onStart { emit(get()) }
-            .distinctUntilChanged()
+        fun observe(): Flow<T?> = merge(
+            _state,
+            preferencesFlow
+                .filter { it == key }
+                .map {
+                    val fresh = readFromStorage()
+                    _state.value = fresh
+                    fresh
+                }
+        ).distinctUntilChanged()
 
         @Composable
         fun collect(): State<T?> {
-            val initial = remember(key) { get() }
-            return observe().collectAsState(initial)
+            val flow = remember(this) { observe() }
+            return flow.collectAsState(_state.value)
         }
 
         @Composable
         fun <R> collect(block: (T?) -> R): State<R?> {
             val currentBlock by rememberUpdatedState(block)
-            val initial = remember(key) { currentBlock(get()) }
+            val initial = remember(this) { currentBlock(_state.value) }
             val state = useState<R?>(initial)
 
-            LaunchedEffect(key) {
+            LaunchedEffect(this) {
                 observe().collect { state.value = currentBlock(it) }
             }
             return state

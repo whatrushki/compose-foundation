@@ -8,7 +8,7 @@ import platform.Foundation.NSUserDefaults
 class IosKeyValueStorage(
     private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults
 ) : KeyValueStorage {
-    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    private val _changes = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 64)
     override val changes: Flow<String> = _changes.asSharedFlow()
 
     override fun getString(key: String, defaultValue: String?): String? {

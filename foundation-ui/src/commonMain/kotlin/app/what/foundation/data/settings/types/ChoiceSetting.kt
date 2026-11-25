@@ -37,9 +37,10 @@ fun <T : Enum<T>> PreferenceStorage.Value<T>.asSingleChoice(
             modifier = modifier,
             onClick = {
                 dialog.open {
+                    val selected by collect()
                     ChoiceDialogContent(
                         options = options,
-                        selected = state,
+                        selected = selected,
                         onDisplay = onDisplay,
                         onSelect = { sideEffect(it); set(it); dialog.close() }
                     )

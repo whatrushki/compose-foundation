@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 class WasmKeyValueStorage : KeyValueStorage {
-    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    private val _changes = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 64)
     override val changes: Flow<String> = _changes.asSharedFlow()
 
     override fun getString(key: String, defaultValue: String?): String? {

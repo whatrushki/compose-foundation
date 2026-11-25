@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 class AndroidKeyValueStorage(private val prefs: SharedPreferences) : KeyValueStorage {
-    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    private val _changes = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 64)
     override val changes: Flow<String> = _changes.asSharedFlow()
 
     private val changeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -25,8 +25,9 @@ class AndroidKeyValueStorage(private val prefs: SharedPreferences) : KeyValueSto
 
     override fun putString(key: String, value: String?) {
         prefs.edit {
-            putString(key, value)
+            if (value == null) remove(key) else putString(key, value)
         }
+        _changes.tryEmit(key)
     }
 
     override fun setOnChangeListener(listener: (key: String) -> Unit) {}

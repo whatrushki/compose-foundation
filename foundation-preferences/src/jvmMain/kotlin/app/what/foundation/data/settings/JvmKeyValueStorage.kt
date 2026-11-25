@@ -14,7 +14,7 @@ class JvmKeyValueStorage(
 ) : KeyValueStorage {
     constructor(file: File) : this(appName = file.nameWithoutExtension, file = file)
     private val map = ConcurrentHashMap<String, String>()
-    private val _changes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 64)
+    private val _changes = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 64)
     override val changes: Flow<String> = _changes.asSharedFlow()
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
