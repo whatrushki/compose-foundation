@@ -23,6 +23,22 @@ data class DeliveryTargeting(
 )
 
 @Serializable
+data class DeliveryPushSpec(
+    val enabled: Boolean = false,
+    val title: String? = null,
+    val message: String? = null
+)
+
+@Serializable
+data class DeliveryPromptSpec(
+    val enabled: Boolean = false,
+    @SerialName("action_title") val actionTitle: String? = null,
+    @SerialName("later_title") val laterTitle: String? = null,
+    @SerialName("dismiss_title") val dismissTitle: String? = null,
+    @SerialName("cooldown_hours") val cooldownHours: Int = 24
+)
+
+@Serializable
 enum class SurveyQuestionType {
     @SerialName("single_choice") SINGLE_CHOICE,
     @SerialName("multi_choice") MULTI_CHOICE,
@@ -56,12 +72,39 @@ data class DeliveryNotification(
     val icon: String? = null,
     @SerialName("action_title") val actionTitle: String? = null,
     @SerialName("action_url") val actionUrl: String? = null,
+    @SerialName("deep_link") val deepLink: String? = null,
+    @SerialName("send_push") val sendPush: Boolean = false,
+    val push: DeliveryPushSpec? = null,
+    @SerialName("show_prompt_sheet") val showPromptSheet: Boolean = false,
+    val prompt: DeliveryPromptSpec? = null,
+    @SerialName("home_banner") val homeBanner: Boolean = false,
     @SerialName("starts_at") val startsAt: Instant? = null,
     @SerialName("expires_at") val expiresAt: Instant,
     val dismissible: Boolean = true,
     val targeting: DeliveryTargeting? = null,
     val survey: DeliverySurvey? = null
-)
+) {
+    val shouldSendPush: Boolean
+        get() = sendPush || (push?.enabled == true) || type == DeliveryType.PUSH
+
+    val shouldShowPromptSheet: Boolean
+        get() = showPromptSheet || (prompt?.enabled == true)
+
+    val effectivePushTitle: String
+        get() = push?.title?.takeIf { it.isNotBlank() } ?: title
+
+    val effectivePushMessage: String
+        get() = push?.message?.takeIf { it.isNotBlank() } ?: message
+
+    fun effectiveDeepLink(defaultScheme: String = "whatschedule"): String =
+        deepLink?.takeIf { it.isNotBlank() }
+            ?: actionUrl?.takeIf { it.startsWith("$defaultScheme://", ignoreCase = true) }
+            ?: if (type == DeliveryType.SURVEY && survey != null) {
+                "$defaultScheme://survey/${survey.surveyId}"
+            } else {
+                "$defaultScheme://notifications"
+            }
+}
 
 @Serializable
 data class DeliveryNotificationResponse(

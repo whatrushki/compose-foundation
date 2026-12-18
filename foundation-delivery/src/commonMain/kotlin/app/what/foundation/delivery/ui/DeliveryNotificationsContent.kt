@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.shapes
@@ -33,6 +34,8 @@ fun DeliveryNotificationsContent(
     readNotificationIds: Set<String> = emptySet(),
     onNotificationDismiss: (String) -> Unit,
     onClearAll: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
     onSurveyClick: (DeliveryNotification) -> Unit,
     onActionClick: (String) -> Unit,
     onClose: () -> Unit,
@@ -44,7 +47,7 @@ fun DeliveryNotificationsContent(
             .background(colorScheme.surface)
             .statusBarsPadding()
     ) {
-        // Шапка со стрелкой назад и кнопкой очистки
+        // Шапка со стрелкой назад, обновлением и кнопкой очистки
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -72,6 +75,22 @@ fun DeliveryNotificationsContent(
                     fontFamily = FontFamily.Monospace,
                     color = colorScheme.secondary
                 )
+            }
+            if (onRefresh != null) {
+                IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                    if (isRefreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Обновить",
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             if (notifications.isNotEmpty() && onClearAll != null) {
                 IconButton(onClick = onClearAll) {
@@ -126,6 +145,21 @@ fun DeliveryNotificationsContent(
                         textAlign = TextAlign.Center,
                         color = colorScheme.secondary
                     )
+                    if (onRefresh != null) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FilledTonalButton(
+                            onClick = onRefresh,
+                            enabled = !isRefreshing
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isRefreshing) "Проверяем..." else "Проверить обновления")
+                        }
+                    }
                 }
             }
         } else {
@@ -176,10 +210,11 @@ fun DeliveryNotificationsContent(
                             notification = item,
                             isRead = readNotificationIds.contains(item.id),
                             onActionClick = { url ->
+                                val resolvedUrl = url ?: item.deepLink
                                 if (item.type == DeliveryType.SURVEY && item.survey != null) {
                                     onSurveyClick(item)
-                                } else if (!url.isNullOrBlank()) {
-                                    onActionClick(url)
+                                } else if (!resolvedUrl.isNullOrBlank()) {
+                                    onActionClick(resolvedUrl)
                                 }
                             }
                         )

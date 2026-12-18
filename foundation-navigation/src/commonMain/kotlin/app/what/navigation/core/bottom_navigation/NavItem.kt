@@ -2,11 +2,13 @@ package app.what.navigation.core.bottom_navigation
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -35,7 +37,8 @@ class NavAction(
 abstract class NavItem(
     val name: String,
     val icon: ImageVector,
-    val provider: NavProvider
+    val provider: NavProvider,
+    val hasBadge: Boolean = false
 ) {
     abstract fun selected(destination: NavDestination): Boolean
 }
@@ -43,8 +46,9 @@ abstract class NavItem(
 inline fun <reified P : NavProvider> navItem(
     name: String,
     icon: ImageVector,
-    provider: P
-) = object : NavItem(name, icon, provider) {
+    provider: P,
+    hasBadge: Boolean = false
+) = object : NavItem(name, icon, provider, hasBadge) {
     override fun selected(destination: NavDestination) = destination.hasRoute<P>()
 }
 
@@ -55,12 +59,6 @@ fun NavigationItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.fillMaxHeight().aspectRatio(1f)
 ) {
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colorScheme.onPrimary
-        else colorScheme.onSurfaceVariant,
-        label = "contentColor"
-    )
-
     val iconTint by animateColorAsState(
         targetValue = if (selected) colorScheme.onPrimary
         else colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -78,12 +76,26 @@ fun NavigationItem(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = item.name,
-            tint = iconTint,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.name,
+                tint = iconTint,
+                modifier = Modifier.size(24.dp)
+            )
+
+            if (item.hasBadge && !selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 3.dp, y = (-2).dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.error)
+                        .border(1.5.dp, colorScheme.surfaceContainerHigh, CircleShape)
+                )
+            }
+        }
 
         if (selected) {
             Box(

@@ -12,22 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.what.foundation.ui.PlatformBackHandler
 import app.what.foundation.ui.controllers.LocalSheetController
 import app.what.foundation.ui.controllers.SheetController
 import app.what.foundation.ui.controllers.rememberSheetHostController
 import kotlin.reflect.KClass
-
 
 class SheetNavigator(
     private val sheetController: SheetController,
@@ -59,7 +52,7 @@ class SheetNavigator(
         val provider = _stackEntries.lastOrNull()
             ?: return sheetController.let {
                 it.content = {}
-                it.close()
+                it.animateClose()
             }
 
         navigateInternal(provider)
@@ -132,51 +125,31 @@ fun ProvideGlobalSheet(
 ) = CompositionLocalProvider(
     LocalSheetController provides controller,
 ) {
-    val state = rememberModalBottomSheetState(
-        skipPartiallyExpanded = controller.full,
-        confirmValueChange = {
-            if (it != SheetValue.Hidden) true
-            else controller.cancellable
-        }
-    )
-
-    LaunchedEffect(Unit) { controller.setSheetState(state) }
-
-    LaunchedEffect(state.currentValue) {
-        if (state.currentValue == SheetValue.Hidden && controller.opened) {
-            controller.close()
-        }
-    }
-
     content()
 
-    if (controller.opened) {
-        ModalBottomSheet(
-            onDismissRequest = controller::close,
-            sheetState = state
-        ) {
-            PlatformSheetDecor()
-            PlatformBackHandler {
-                if (controller.cancellable) controller.animateClose()
-            }
+    WhatBottomSheet(
+        visible = controller.opened,
+        cancellable = controller.cancellable,
+        onDismissFinished = controller::close,
+        registerAnimateClose = controller::registerCloseHandler
+    ) {
+        PlatformSheetDecor()
 
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .widthIn(max = 640.dp)
-            ) {
-                AnimatedContent(
-                    targetState = controller.content,
-                    transitionSpec = transitionSpec,
-                    label = "AnimatedSheetContent"
-                ) { sheetContent ->
-                    sheetContent()
-                }
+        Column(
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 640.dp)
+        ) {
+            AnimatedContent(
+                targetState = controller.content,
+                transitionSpec = transitionSpec,
+                label = "AnimatedSheetContent"
+            ) { sheetContent ->
+                sheetContent()
             }
         }
     }
 }
-

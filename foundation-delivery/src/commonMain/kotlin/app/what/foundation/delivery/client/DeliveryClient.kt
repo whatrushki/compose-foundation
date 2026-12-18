@@ -1,7 +1,11 @@
 package app.what.foundation.delivery.client
 
 import app.what.foundation.data.settings.KeyValueStorage
-import app.what.foundation.delivery.model.*
+import app.what.foundation.delivery.model.ChangelogRelease
+import app.what.foundation.delivery.model.ChangelogResponse
+import app.what.foundation.delivery.model.DeliveryNotification
+import app.what.foundation.delivery.model.DeliveryNotificationResponse
+import app.what.foundation.delivery.model.SurveySubmission
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -13,6 +17,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 
@@ -31,9 +38,21 @@ class DeliveryClient(
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    suspend fun fetchActiveNotifications(appContext: DeliveryAppContext): List<DeliveryNotification> {
+    private val _notifications = MutableStateFlow<List<DeliveryNotification>>(emptyList())
+    val notifications: StateFlow<List<DeliveryNotification>> = _notifications.asStateFlow()
+
+    private val _readIds = MutableStateFlow(getReadNotificationIds())
+    val readIds: StateFlow<Set<String>> = _readIds.asStateFlow()
+
+    private val _unreadCount = MutableStateFlow(0)
+    val unreadCount: StateFlow<Int> = _unreadCount.asStateFlow()
+
+    suspend fun fetchActiveNotifications(
+        appContext: DeliveryAppContext,
+        forceRefresh: Boolean = false
+    ): List<DeliveryNotification> {
         val url = "$rawBaseUrl/notifications/active.json"
-        val cachedEtag = storage.getString("delivery_notifications_etag") ?: ""
+        val cachedEtag = if (forceRefresh) "" else (storage.getString("delivery_notifications_etag") ?: "")
         val cachedPayload = storage.getString("delivery_notifications_payload") ?: ""
 
         val responseText: String = try {
@@ -60,6 +79,23 @@ class DeliveryClient(
             cachedPayload
         }
 
+        val active = filterActiveNotifications(responseText, appContext)
+        updateFlows(active)
+        return active
+    }
+
+    /**
+     * Быстрая синхронизация из локально закэшированного payload без сети.
+     */
+    fun getCachedActiveNotifications(appContext: DeliveryAppContext): List<DeliveryNotification> {
+        val cachedPayload = storage.getString("delivery_notifications_payload") ?: ""
+        return filterActiveNotifications(cachedPayload, appContext).also(::updateFlows)
+    }
+
+    private fun filterActiveNotifications(
+        responseText: String,
+        appContext: DeliveryAppContext
+    ): List<DeliveryNotification> {
         if (responseText.isBlank()) return emptyList()
 
         val parsed = try {
@@ -76,12 +112,13 @@ class DeliveryClient(
             if (item.expiresAt < now) return@filter false
             item.startsAt?.let { if (it > now) return@filter false }
 
-            // Target matching
             val targeting = item.targeting ?: return@filter true
             if (targeting.appIds.isNotEmpty() && !targeting.appIds.contains(appContext.appId)) return@filter false
             targeting.minVersionCode?.let { if (appContext.versionCode < it) return@filter false }
             targeting.maxVersionCode?.let { if (appContext.versionCode > it) return@filter false }
-            if (targeting.institutions.isNotEmpty() && (appContext.institutionId.isBlank() || !targeting.institutions.contains(appContext.institutionId))) return@filter false
+            if (targeting.institutions.isNotEmpty() &&
+                (appContext.institutionId.isBlank() || !targeting.institutions.contains(appContext.institutionId))
+            ) return@filter false
             if (targeting.platforms.isNotEmpty() && !targeting.platforms.contains(appContext.platform)) return@filter false
             if (targeting.languages.isNotEmpty() && !targeting.languages.contains(appContext.language)) return@filter false
 
@@ -89,35 +126,89 @@ class DeliveryClient(
         }
     }
 
+    private fun updateFlows(active: List<DeliveryNotification>) {
+        _notifications.value = active
+        val read = getReadNotificationIds()
+        _readIds.value = read
+        _unreadCount.value = active.count { !read.contains(it.id) }
+    }
+
     fun getDismissedIds(): Set<String> {
         val raw = storage.getString("delivery_dismissed_ids") ?: ""
-        return if (raw.isBlank()) emptySet() else raw.split(",").toSet()
+        return if (raw.isBlank()) emptySet() else raw.split(",").filter { it.isNotBlank() }.toSet()
     }
 
     fun dismissNotification(id: String) {
         val updated = getDismissedIds() + id
         storage.putString("delivery_dismissed_ids", updated.joinToString(","))
+        updateFlows(_notifications.value.filter { it.id != id })
     }
 
     fun dismissAllNotifications(ids: Collection<String>) {
         val updated = getDismissedIds() + ids
         storage.putString("delivery_dismissed_ids", updated.joinToString(","))
+        updateFlows(_notifications.value.filter { !ids.contains(it.id) })
     }
 
     fun getReadNotificationIds(): Set<String> {
         val raw = storage.getString("delivery_read_ids") ?: ""
-        return if (raw.isBlank()) emptySet() else raw.split(",").toSet()
+        return if (raw.isBlank()) emptySet() else raw.split(",").filter { it.isNotBlank() }.toSet()
     }
 
     fun markNotificationAsRead(id: String) {
         val updated = getReadNotificationIds() + id
         storage.putString("delivery_read_ids", updated.joinToString(","))
+        updateFlows(_notifications.value)
     }
 
     fun markAllNotificationsAsRead(ids: Collection<String>) {
         val updated = getReadNotificationIds() + ids
         storage.putString("delivery_read_ids", updated.joinToString(","))
+        updateFlows(_notifications.value)
     }
+
+    // ================= PUSH DELIVERY TRACKING =================
+
+    fun getDeliveredPushIds(): Set<String> {
+        val raw = storage.getString("delivery_pushed_ids") ?: ""
+        return if (raw.isBlank()) emptySet() else raw.split(",").filter { it.isNotBlank() }.toSet()
+    }
+
+    fun markPushDelivered(id: String) {
+        val updated = getDeliveredPushIds() + id
+        storage.putString("delivery_pushed_ids", updated.joinToString(","))
+    }
+
+    fun getPendingPushNotifications(
+        items: List<DeliveryNotification> = _notifications.value
+    ): List<DeliveryNotification> {
+        val pushed = getDeliveredPushIds()
+        return items.filter { it.shouldSendPush && !pushed.contains(it.id) }
+    }
+
+    // ================= PROMPT SHEET & HOME BANNER =================
+
+    fun snoozePrompt(id: String, cooldownHours: Int = 24) {
+        val untilEpochMs = Clock.System.now().toEpochMilliseconds() + cooldownHours.coerceAtLeast(1) * 3_600_000L
+        storage.putString("delivery_prompt_snooze_$id", untilEpochMs.toString())
+    }
+
+    fun shouldShowPrompt(item: DeliveryNotification): Boolean {
+        if (!item.shouldShowPromptSheet) return false
+        if (getDismissedIds().contains(item.id)) return false
+        val rawUntil = storage.getString("delivery_prompt_snooze_${item.id}")?.toLongOrNull() ?: 0L
+        return Clock.System.now().toEpochMilliseconds() >= rawUntil
+    }
+
+    fun getPromptCandidate(
+        items: List<DeliveryNotification> = _notifications.value
+    ): DeliveryNotification? = items.firstOrNull(::shouldShowPrompt)
+
+    fun getHomeBannerCandidate(
+        items: List<DeliveryNotification> = _notifications.value
+    ): DeliveryNotification? = items.firstOrNull { it.homeBanner }
+
+    // ================= CHANGELOG & SURVEY SUBMIT =================
 
     suspend fun fetchChangelog(appId: String = "schedule"): List<ChangelogRelease> {
         val url = "$rawBaseUrl/changelogs/$appId/releases.json"

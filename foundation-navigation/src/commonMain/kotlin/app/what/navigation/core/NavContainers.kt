@@ -61,30 +61,28 @@ fun NavSheetHost(
     CompositionLocalProvider(
         LocalSheetNavigator provides navigator
     ) {
-        if (!navigator.isEmpty) {
-            val isFull = full || (navigator.current as? InlineNavEntry)?.full == true
-
-            ModalBottomSheet(
-                onDismissRequest = {
-                    navigator.clear()
-                    onDismissRequest?.invoke()
-                },
-                sheetState = sheetState,
-                modifier = modifier
+        val isFull = full || (navigator.current as? InlineNavEntry)?.full == true
+        WhatBottomSheet(
+            visible = !navigator.isEmpty,
+            cancellable = true,
+            onDismissFinished = {
+                navigator.clear()
+                onDismissRequest?.invoke()
+            },
+            modifier = modifier
+        ) {
+            PlatformSheetDecor()
+            Box(
+                modifier = if (isFull) Modifier.fillMaxWidth().fillMaxHeight(0.88f)
+                else Modifier.fillMaxWidth()
             ) {
-                PlatformSheetDecor()
-                Box(
-                    modifier = if (isFull) Modifier.fillMaxWidth().fillMaxHeight(0.92f)
-                    else Modifier.fillMaxWidth()
-                ) {
-                    NavStackHost(
-                        navigator = navigator,
-                        modifier = Modifier.fillMaxSize(),
-                        registry = registry,
-                        enableBackHandler = true,
-                        content = content
-                    )
-                }
+                NavStackHost(
+                    navigator = navigator,
+                    modifier = Modifier.fillMaxWidth(),
+                    registry = registry,
+                    enableBackHandler = true,
+                    content = content
+                )
             }
         }
     }

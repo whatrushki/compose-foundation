@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 @Composable
 fun rememberSheetController(): SheetController = LocalSheetController.current
@@ -21,7 +20,7 @@ fun rememberSheetHostController(
     start: @Composable () -> Unit = {},
     scope: CoroutineScope = rememberCoroutineScope()
 ): SheetController {
-    var sheetState by remember { mutableStateOf<SheetState?>(null) }
+    var closeRequester by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     return remember {
         object : SheetController {
@@ -31,7 +30,11 @@ fun rememberSheetHostController(
             override var opened by mutableStateOf(false)
 
             override fun setSheetState(state: SheetState) {
-                sheetState = state
+                // Legacy no-op: WhatBottomSheet управляет своим состоянием напрямую без M3 SheetState.
+            }
+
+            override fun registerCloseHandler(handler: (() -> Unit)?) {
+                closeRequester = handler
             }
 
             override fun open(
@@ -42,19 +45,12 @@ fun rememberSheetHostController(
                 this.content = content
                 this.cancellable = cancellable
                 this.full = full
-                open(full)
+                this.opened = true
             }
 
             override fun open(full: Boolean) {
                 this.full = full
-                opened = true
-                scope.launch {
-                    try {
-                        if (sheetState?.isVisible == true) {
-                            if (full) sheetState?.expand() else sheetState?.show()
-                        }
-                    } catch (_: Exception) {}
-                }
+                this.opened = true
             }
 
             override fun close() {
@@ -62,14 +58,20 @@ fun rememberSheetHostController(
             }
 
             override fun animateClose() {
-                scope.launch { sheetState?.hide() }
-                    .invokeOnCompletion { close() }
+                val handler = closeRequester
+                if (handler != null) {
+                    handler()
+                } else {
+                    close()
+                }
             }
         }
     }
 }
 
-val LocalSheetController = compositionLocalOf<SheetController> { error("SheetController не предоставлен в дереве компонентов") }
+val LocalSheetController = compositionLocalOf<SheetController> {
+    error("SheetController не предоставлен в дереве компонентов")
+}
 
 interface SheetController {
     var full: Boolean
@@ -89,4 +91,6 @@ interface SheetController {
 
     @OptIn(ExperimentalMaterial3Api::class)
     fun setSheetState(state: SheetState)
+
+    fun registerCloseHandler(handler: (() -> Unit)?) {}
 }
