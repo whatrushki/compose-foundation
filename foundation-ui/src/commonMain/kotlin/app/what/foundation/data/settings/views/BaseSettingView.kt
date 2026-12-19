@@ -47,11 +47,17 @@ fun BaseSettingRow(
         }
 
         Column(Modifier.weight(1f)) {
-            Text(value.title, fontSize = 18.sp, color = colorScheme.onBackground)
+            Text(
+                text = value.title,
+                fontSize = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = colorScheme.onBackground
+            )
             value.description?.let {
                 Text(
                     it,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,

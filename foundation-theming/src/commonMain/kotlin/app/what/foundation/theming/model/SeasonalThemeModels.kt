@@ -79,6 +79,7 @@ data class SeasonalThemeSpec(
     val id: String,
     val title: String,
     val priority: Int = 0,
+    val revision: Int = 0,
     @SerialName("starts_at") val startsAt: Instant? = null,
     @SerialName("expires_at") val expiresAt: Instant? = null,
     @SerialName("recurring_window") val recurringWindow: RecurringDateWindow? = null,
@@ -178,10 +179,17 @@ fun evaluateMotion(elapsedSeconds: Float, motion: MotionSpec, animated: Boolean)
 }
 
 @Serializable
+enum class LayerPlane {
+    @SerialName("background") BACKGROUND,
+    @SerialName("foreground") FOREGROUND
+}
+
+@Serializable
 enum class LayerAnchor {
     @SerialName("top_inset") TOP_INSET,
     @SerialName("top_full") TOP_FULL,
     @SerialName("bottom_inset") BOTTOM_INSET,
+    @SerialName("bottom_full") BOTTOM_FULL,
     @SerialName("full_screen") FULL_SCREEN
 }
 
@@ -239,6 +247,15 @@ data class CurveSpec(
 )
 
 @Serializable
+data class PropPartSpec(
+    val shape: VectorShapeSpec,
+    val color: ThemeColorSpec,
+    val stroke: StrokeSpec? = null,
+    @SerialName("twinkle_motion") val twinkleMotion: MotionSpec? = null,
+    @SerialName("glow_radius_dp") val glowRadiusDp: Float = 0f
+)
+
+@Serializable
 data class CurveAttachmentSpec(
     @SerialName("curve_index") val curveIndex: Int = 0,
     @SerialName("segment_index") val segmentIndex: Int = 0,
@@ -257,6 +274,7 @@ data class CurveAttachmentSpec(
     @SerialName("pulse_motion") val pulseMotion: MotionSpec? = null,
     val shape: VectorShapeSpec,
     val color: ThemeColorSpec,
+    val parts: List<PropPartSpec> = emptyList(),
     @SerialName("highlight_alpha") val highlightAlpha: Float = 0f,
     @SerialName("glow_radius_dp") val glowRadiusDp: Float = 0f,
     @SerialName("twinkle_motion") val twinkleMotion: MotionSpec? = null
@@ -279,8 +297,21 @@ data class AnchoredActorSpec(
     @SerialName("pulse_motion") val pulseMotion: MotionSpec? = null,
     val shape: VectorShapeSpec,
     val color: ThemeColorSpec,
+    val parts: List<PropPartSpec> = emptyList(),
     @SerialName("glow_radius_dp") val glowRadiusDp: Float = 0f,
     @SerialName("twinkle_motion") val twinkleMotion: MotionSpec? = null
+)
+
+@Serializable
+data class FlybyMemberSpec(
+    @SerialName("lag_t") val lagT: Float = 0f,
+    @SerialName("offset_x_dp") val offsetXDp: Float = 0f,
+    @SerialName("offset_y_dp") val offsetYDp: Float = 0f,
+    val scale: Float = 1f,
+    @SerialName("flap_speed") val flapSpeed: Float = 0f,
+    @SerialName("bob_dp") val bobDp: Float = 2f,
+    @SerialName("bob_speed") val bobSpeed: Float = 4f,
+    val phase: Float = 0f
 )
 
 @Serializable
@@ -298,12 +329,73 @@ enum class ParticleSpawnMode {
 }
 
 @Serializable
-sealed interface SceneLayerSpec
+data class AmbientOrbSpec(
+    @SerialName("x_ratio") val xRatio: Float = 0.5f,
+    @SerialName("y_ratio") val yRatio: Float = 0.1f,
+    @SerialName("radius_ratio") val radiusRatio: Float = 0.65f,
+    val color: ThemeColorSpec,
+    @SerialName("drift_x_ratio") val driftXRatio: Float = 0.04f,
+    @SerialName("drift_y_ratio") val driftYRatio: Float = 0.02f,
+    @SerialName("drift_speed") val driftSpeed: Float = 0.22f,
+    @SerialName("pulse_min") val pulseMin: Float = 0.72f,
+    @SerialName("pulse_max") val pulseMax: Float = 1.0f,
+    @SerialName("pulse_speed") val pulseSpeed: Float = 0.35f,
+    val phase: Float = 0f
+)
+
+@Serializable
+sealed interface SceneLayerSpec {
+    val plane: LayerPlane
+}
+
+@Serializable
+@SerialName("ambient_glow")
+data class AmbientGlowLayer(
+    val id: String,
+    override val plane: LayerPlane = LayerPlane.BACKGROUND,
+    @SerialName("requires_animation") val requiresAnimation: Boolean = false,
+    val orbs: List<AmbientOrbSpec> = emptyList()
+) : SceneLayerSpec
+
+@Serializable
+@SerialName("flyby")
+data class ScheduledFlybyLayer(
+    val id: String,
+    override val plane: LayerPlane = LayerPlane.BACKGROUND,
+    val anchor: LayerAnchor = LayerAnchor.FULL_SCREEN,
+    @SerialName("height_dp") val heightDp: Float? = null,
+    @SerialName("requires_animation") val requiresAnimation: Boolean = true,
+    val path: CurveSpec? = null,
+    @SerialName("randomize_per_cycle") val randomizePerCycle: Boolean = false,
+    val seed: Long = 2026L,
+    @SerialName("y_min_ratio") val yMinRatio: Float = 0.10f,
+    @SerialName("y_max_ratio") val yMaxRatio: Float = 0.78f,
+    @SerialName("max_slope_ratio") val maxSlopeRatio: Float = 0.22f,
+    @SerialName("arc_amplitude_ratio") val arcAmplitudeRatio: Float = 0.12f,
+    @SerialName("allow_reverse") val allowReverse: Boolean = true,
+    @SerialName("min_gap_seconds") val minGapSeconds: Float = 10f,
+    @SerialName("max_gap_seconds") val maxGapSeconds: Float = 24f,
+    @SerialName("period_seconds") val periodSeconds: Float = 20f,
+    @SerialName("duration_seconds") val durationSeconds: Float = 4.8f,
+    @SerialName("initial_delay_seconds") val initialDelaySeconds: Float = 1.2f,
+    @SerialName("auto_orient") val autoOrient: Boolean = false,
+    @SerialName("auto_flip_x") val autoFlipX: Boolean = false,
+    @SerialName("bank_amplitude_deg") val bankAmplitudeDeg: Float = 3f,
+    val members: List<FlybyMemberSpec> = listOf(FlybyMemberSpec()),
+    val shape: VectorShapeSpec? = null,
+    val color: ThemeColorSpec? = null,
+    val parts: List<PropPartSpec> = emptyList(),
+    @SerialName("glow_radius_dp") val glowRadiusDp: Float = 0f,
+    @SerialName("trail_count") val trailCount: Int = 0,
+    @SerialName("trail_color") val trailColor: ThemeColorSpec? = null,
+    @SerialName("trail_spacing") val trailSpacing: Float = 0.025f
+) : SceneLayerSpec
 
 @Serializable
 @SerialName("vector_curve")
 data class VectorCurveLayer(
     val id: String,
+    override val plane: LayerPlane = LayerPlane.FOREGROUND,
     val anchor: LayerAnchor = LayerAnchor.TOP_INSET,
     @SerialName("height_dp") val heightDp: Float? = null,
     @SerialName("requires_animation") val requiresAnimation: Boolean = false,
@@ -316,6 +408,7 @@ data class VectorCurveLayer(
 @SerialName("particle_emitter")
 data class ParticleEmitterLayer(
     val id: String,
+    override val plane: LayerPlane = LayerPlane.FOREGROUND,
     val count: Int = 30,
     val seed: Long = 2026L,
     @SerialName("requires_animation") val requiresAnimation: Boolean = true,

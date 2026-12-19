@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.runtime.Composable
@@ -31,14 +32,18 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import app.what.foundation.theming.model.AmbientGlowLayer
 import app.what.foundation.theming.model.AnchoredActorSpec
 import app.what.foundation.theming.model.CanvasSceneSpec
 import app.what.foundation.theming.model.CurveAttachmentSpec
 import app.what.foundation.theming.model.CurvePoint
 import app.what.foundation.theming.model.CurveSpec
 import app.what.foundation.theming.model.LayerAnchor
+import app.what.foundation.theming.model.LayerPlane
 import app.what.foundation.theming.model.ParticleEmitterLayer
 import app.what.foundation.theming.model.ParticleSpawnMode
+import app.what.foundation.theming.model.PropPartSpec
+import app.what.foundation.theming.model.ScheduledFlybyLayer
 import app.what.foundation.theming.model.VectorCurveLayer
 import app.what.foundation.theming.model.VectorShapeKind
 import app.what.foundation.theming.model.VectorShapeSpec
@@ -99,12 +104,18 @@ internal fun parseSvgPathCached(svgData: String?): Path? {
 fun CanvasSceneRenderer(
     scene: CanvasSceneSpec,
     animated: Boolean,
+    planeFilter: LayerPlane? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = colorScheme.background.luminance() < 0.5f
     var elapsedSeconds by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(animated, scene) {
+    val filteredLayers = remember(scene, planeFilter) {
+        if (planeFilter == null) scene.layers else scene.layers.filter { it.plane == planeFilter }
+    }
+    if (filteredLayers.isEmpty()) return
+
+    LaunchedEffect(animated, filteredLayers) {
         if (!animated) {
             elapsedSeconds = 0f
             return@LaunchedEffect
@@ -119,8 +130,19 @@ fun CanvasSceneRenderer(
     }
 
     Box(modifier = modifier) {
-        for (layer in scene.layers) {
+        for (layer in filteredLayers) {
             when (layer) {
+                is AmbientGlowLayer -> {
+                    if (animated || !layer.requiresAnimation) {
+                        AmbientGlowCanvas(
+                            layer = layer,
+                            isDarkTheme = isDark,
+                            animated = animated,
+                            elapsedSecondsProvider = { elapsedSeconds },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
                 is ParticleEmitterLayer -> {
                     if (animated || !layer.requiresAnimation) {
                         ParticleEmitterCanvas(
@@ -134,35 +156,55 @@ fun CanvasSceneRenderer(
                 }
                 is VectorCurveLayer -> {
                     if (animated || !layer.requiresAnimation) {
-                        val layerModifier = when (layer.anchor) {
-                            LayerAnchor.TOP_INSET -> Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .displayCutoutPadding()
-                                .statusBarsPadding()
-                                .let { m -> layer.heightDp?.let { m.height(it.dp) } ?: m }
-                            LayerAnchor.TOP_FULL -> Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .let { m -> layer.heightDp?.let { m.height(it.dp) } ?: m }
-                            LayerAnchor.BOTTOM_INSET -> Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .let { m -> layer.heightDp?.let { m.height(it.dp) } ?: m }
-                            LayerAnchor.FULL_SCREEN -> Modifier.fillMaxSize()
-                        }
                         VectorCurveCanvas(
                             layer = layer,
                             isDarkTheme = isDark,
                             animated = animated,
                             elapsedSecondsProvider = { elapsedSeconds },
-                            modifier = layerModifier
+                            modifier = resolveLayerModifier(layer.anchor, layer.heightDp)
+                        )
+                    }
+                }
+                is ScheduledFlybyLayer -> {
+                    if (animated || !layer.requiresAnimation) {
+                        ScheduledFlybyCanvas(
+                            layer = layer,
+                            isDarkTheme = isDark,
+                            animated = animated,
+                            elapsedSecondsProvider = { elapsedSeconds },
+                            modifier = resolveLayerModifier(layer.anchor, layer.heightDp)
                         )
                     }
                 }
             }
         }
     }
+}
+
+private fun androidx.compose.foundation.layout.BoxScope.resolveLayerModifier(
+    anchor: LayerAnchor,
+    heightDp: Float?
+): Modifier = when (anchor) {
+    LayerAnchor.TOP_INSET -> Modifier
+        .align(Alignment.TopCenter)
+        .fillMaxWidth()
+        .displayCutoutPadding()
+        .statusBarsPadding()
+        .let { m -> heightDp?.let { m.height(it.dp) } ?: m }
+    LayerAnchor.TOP_FULL -> Modifier
+        .align(Alignment.TopCenter)
+        .fillMaxWidth()
+        .let { m -> heightDp?.let { m.height(it.dp) } ?: m }
+    LayerAnchor.BOTTOM_INSET -> Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .navigationBarsPadding()
+        .let { m -> heightDp?.let { m.height(it.dp) } ?: m }
+    LayerAnchor.BOTTOM_FULL -> Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .let { m -> heightDp?.let { m.height(it.dp) } ?: m }
+    LayerAnchor.FULL_SCREEN -> Modifier.fillMaxSize()
 }
 
 @Composable
@@ -288,8 +330,14 @@ private fun VectorCurveCanvas(
     val attachmentSvgPaths = remember(layer.attachments) {
         layer.attachments.map { parseSvgPathCached(it.shape.svgPath) }
     }
+    val attachmentPartPaths = remember(layer.attachments) {
+        layer.attachments.map { att -> att.parts.map { parseSvgPathCached(it.shape.svgPath) } }
+    }
     val actorSvgPaths = remember(layer.actors) {
         layer.actors.map { parseSvgPathCached(it.shape.svgPath) }
+    }
+    val actorPartPaths = remember(layer.actors) {
+        layer.actors.map { actor -> actor.parts.map { parseSvgPathCached(it.shape.svgPath) } }
     }
 
     Canvas(modifier = modifier) {
@@ -377,15 +425,28 @@ private fun VectorCurveCanvas(
                 withTransform({
                     translate(left = 0f, top = shapeTopY)
                 }) {
-                    drawVectorShape(
-                        shape = att.shape,
-                        color = mainColor.copy(alpha = (mainColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
-                        sizeOverridePx = null,
-                        centered = att.shape.kind != VectorShapeKind.TEARDROP_BULB,
-                        scratchPath = scratchPath,
-                        parsedSvgPath = attachmentSvgPaths.getOrNull(idx),
-                        highlightAlpha = att.highlightAlpha * twinkleAlpha
-                    )
+                    if (att.parts.isNotEmpty()) {
+                        drawPropParts(
+                            parts = att.parts,
+                            partPaths = attachmentPartPaths.getOrNull(idx).orEmpty(),
+                            isDarkTheme = isDarkTheme,
+                            animated = animated,
+                            elapsedSeconds = t,
+                            baseTwinkleAlpha = twinkleAlpha,
+                            centered = true,
+                            scratchPath = scratchPath
+                        )
+                    } else {
+                        drawVectorShape(
+                            shape = att.shape,
+                            color = mainColor.copy(alpha = (mainColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
+                            sizeOverridePx = null,
+                            centered = att.shape.kind != VectorShapeKind.TEARDROP_BULB,
+                            scratchPath = scratchPath,
+                            parsedSvgPath = attachmentSvgPaths.getOrNull(idx),
+                            highlightAlpha = att.highlightAlpha * twinkleAlpha
+                        )
+                    }
                 }
             }
         }
@@ -432,17 +493,314 @@ private fun VectorCurveCanvas(
                         center = Offset.Zero
                     )
                 }
-                drawVectorShape(
-                    shape = actor.shape,
-                    color = actorColor.copy(alpha = (actorColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
-                    sizeOverridePx = null,
-                    centered = true,
-                    scratchPath = scratchPath,
-                    parsedSvgPath = actorSvgPaths.getOrNull(idx)
-                )
+                if (actor.parts.isNotEmpty()) {
+                    drawPropParts(
+                        parts = actor.parts,
+                        partPaths = actorPartPaths.getOrNull(idx).orEmpty(),
+                        isDarkTheme = isDarkTheme,
+                        animated = animated,
+                        elapsedSeconds = t,
+                        baseTwinkleAlpha = twinkleAlpha,
+                        centered = true,
+                        scratchPath = scratchPath
+                    )
+                } else {
+                    drawVectorShape(
+                        shape = actor.shape,
+                        color = actorColor.copy(alpha = (actorColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
+                        sizeOverridePx = null,
+                        centered = true,
+                        scratchPath = scratchPath,
+                        parsedSvgPath = actorSvgPaths.getOrNull(idx)
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun AmbientGlowCanvas(
+    layer: AmbientGlowLayer,
+    isDarkTheme: Boolean,
+    animated: Boolean,
+    elapsedSecondsProvider: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val t = if (animated) elapsedSecondsProvider() else 0f
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val baseDim = min(w, h)
+
+        for (orb in layer.orbs) {
+            val dx = if (animated) sin((t * orb.driftSpeed + orb.phase).toDouble()).toFloat() * orb.driftXRatio else 0f
+            val dy = if (animated) cos((t * orb.driftSpeed * 0.78f + orb.phase).toDouble()).toFloat() * orb.driftYRatio else 0f
+            val pulse = if (animated) {
+                val p = 0.5f + 0.5f * sin((t * orb.pulseSpeed + orb.phase).toDouble()).toFloat()
+                orb.pulseMin + (orb.pulseMax - orb.pulseMin) * p
+            } else {
+                (orb.pulseMin + orb.pulseMax) * 0.5f
+            }
+            val center = Offset((orb.xRatio + dx) * w, (orb.yRatio + dy) * h)
+            val radius = (orb.radiusRatio * baseDim).coerceAtLeast(1f)
+            val baseColor = orb.color.resolve(isDarkTheme)
+            val alpha = (baseColor.alpha * pulse * if (isDarkTheme) 1f else 0.72f).coerceIn(0f, 1f)
+            if (alpha <= 0.005f) continue
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.0f to baseColor.copy(alpha = alpha),
+                    0.45f to baseColor.copy(alpha = alpha * 0.42f),
+                    1.0f to Color.Transparent,
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
+        }
+    }
+}
+
+private data class ResolvedFlybyCycle(
+    val index: Int,
+    val startTime: Float,
+    val duration: Float,
+    val reversed: Boolean,
+    val curve: CurveSpec,
+    val scaleFactor: Float
+)
+
+private fun resolveFlybyCycle(layer: ScheduledFlybyLayer, elapsed: Float): ResolvedFlybyCycle? {
+    val baseDuration = layer.durationSeconds.coerceAtLeast(0.6f)
+    if (!layer.randomizePerCycle) {
+        val staticPath = layer.path ?: return null
+        val period = layer.periodSeconds.coerceAtLeast(baseDuration + 0.2f)
+        val shifted = elapsed - layer.initialDelaySeconds
+        if (shifted < 0f) return null
+        val cycleIdx = (shifted / period).toInt()
+        val cyclePos = shifted - cycleIdx * period
+        if (cyclePos > baseDuration) return null
+        return ResolvedFlybyCycle(cycleIdx, layer.initialDelaySeconds + cycleIdx * period, baseDuration, false, staticPath, 1f)
+    }
+
+    var cursor = layer.initialDelaySeconds
+    if (elapsed < cursor) return null
+    val minGap = layer.minGapSeconds.coerceAtLeast(1f)
+    val maxGap = layer.maxGapSeconds.coerceAtLeast(minGap)
+
+    var idx = 0
+    while (idx < 5000) {
+        val rng = Random(layer.seed * 31L + idx * 7919L)
+        val dur = baseDuration * (0.85f + rng.nextFloat() * 0.35f)
+        val reversed = layer.allowReverse && rng.nextBoolean()
+        val startY = layer.yMinRatio + rng.nextFloat() * (layer.yMaxRatio - layer.yMinRatio).coerceAtLeast(0.05f)
+        val slope = if (layer.maxSlopeRatio >= 0f) {
+            (rng.nextFloat() * 2f - 1f) * layer.maxSlopeRatio
+        } else {
+            // Отрицательный maxSlopeRatio задаёт всегда плавное нисходящее движение (метеор)
+            val mag = -layer.maxSlopeRatio
+            (0.45f + rng.nextFloat() * 0.55f) * mag
+        }
+        val endY = (startY + slope).coerceIn(0.06f, 0.88f)
+        val scaleFactor = 0.86f + rng.nextFloat() * 0.28f
+
+        if (elapsed <= cursor + dur) {
+            val startX = if (reversed) 1.18f else -0.18f
+            val endX = if (reversed) -0.18f else 1.18f
+            val archOffset = (rng.nextFloat() * 2f - 1f) * layer.arcAmplitudeRatio
+            val controlY = ((startY + endY) * 0.5f + archOffset).coerceIn(0.03f, 0.92f)
+            // Единая квадратичная кривая Безье — гладкая касательная по всему экрану без изломов в центре
+            val curve = CurveSpec(
+                points = listOf(
+                    CurvePoint(xRatio = startX, yRatio = startY),
+                    CurvePoint(xRatio = endX, yRatio = endY, cx1Ratio = 0.50f, cy1Ratio = controlY)
+                )
+            )
+            return ResolvedFlybyCycle(idx, cursor, dur, reversed, curve, scaleFactor)
+        }
+        val gap = minGap + rng.nextFloat() * (maxGap - minGap)
+        cursor += dur + gap
+        if (elapsed < cursor) return null
+        idx++
+    }
+    return null
+}
+
+@Composable
+private fun ScheduledFlybyCanvas(
+    layer: ScheduledFlybyLayer,
+    isDarkTheme: Boolean,
+    animated: Boolean,
+    elapsedSecondsProvider: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    val scratchPath = remember { Path() }
+    val singleSvgPath = remember(layer.shape?.svgPath) { parseSvgPathCached(layer.shape?.svgPath) }
+    val partSvgPaths = remember(layer.parts) {
+        layer.parts.map { parseSvgPathCached(it.shape.svgPath) }
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val rawElapsed = if (animated) elapsedSecondsProvider() else layer.initialDelaySeconds + layer.durationSeconds * 0.45f
+        val cycle = resolveFlybyCycle(layer, rawElapsed) ?: return@Canvas
+        val segmentCount = (cycle.curve.points.size - 1).coerceAtLeast(1)
+        val leadProgress = ((rawElapsed - cycle.startTime) / cycle.duration).coerceIn(0f, 1f)
+        val trailColorResolved = layer.trailColor?.resolve(isDarkTheme)
+        val dirSign = if (cycle.reversed) -1f else 1f
+
+        for (member in layer.members) {
+            val u = leadProgress - member.lagT
+            if (u < -0.06f || u > 1.06f) continue
+
+            val sample = sampleCurveMultiSegment(cycle.curve, segmentCount, u.coerceIn(0f, 1f), w, h) ?: continue
+            val bobY = sin((rawElapsed * member.bobSpeed + member.phase).toDouble()).toFloat() * member.bobDp.dp.toPx()
+            val posX = sample.position.x + member.offsetXDp.dp.toPx() * dirSign
+            val posY = sample.position.y + member.offsetYDp.dp.toPx() + bobY
+            val bankDeg = if (layer.bankAmplitudeDeg != 0f && animated) {
+                sin((rawElapsed * 2.1f + member.phase).toDouble()).toFloat() * layer.bankAmplitudeDeg
+            } else 0f
+            val angleDeg = (if (layer.autoOrient) sample.tangentDeg else 0f) + bankDeg
+            val flapScaleY = if (member.flapSpeed > 0f && animated) {
+                0.70f + 0.34f * (0.5f + 0.5f * sin((rawElapsed * member.flapSpeed + member.phase).toDouble()).toFloat())
+            } else 1f
+
+            // Мягкое появление/исчезновение у краёв маршрута
+            val edgeAlpha = when {
+                u < 0.12f -> (u / 0.12f).coerceIn(0f, 1f)
+                u > 0.88f -> ((1f - u) / 0.12f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+
+            if (layer.trailCount > 0 && trailColorResolved != null) {
+                for (ti in 1..layer.trailCount) {
+                    val tu = u - ti * layer.trailSpacing
+                    if (tu !in 0f..1f) continue
+                    val ts = sampleCurveMultiSegment(cycle.curve, segmentCount, tu, w, h) ?: continue
+                    val tAlpha = edgeAlpha * (1f - ti.toFloat() / (layer.trailCount + 1)) * 0.65f
+                    val r = (3.2f - ti * 0.35f).coerceAtLeast(1.0f).dp.toPx() * member.scale * cycle.scaleFactor
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(trailColorResolved.copy(alpha = tAlpha), Color.Transparent),
+                            center = ts.position,
+                            radius = r * 2.2f
+                        ),
+                        radius = r * 2.2f,
+                        center = ts.position
+                    )
+                }
+            }
+
+            val finalScale = member.scale * cycle.scaleFactor
+            val flipX = if (layer.autoFlipX && cycle.reversed) -1f else 1f
+
+            withTransform({
+                translate(left = posX, top = posY)
+                if (angleDeg != 0f) rotate(degrees = angleDeg, pivot = Offset.Zero)
+                scale(scaleX = finalScale * flipX, scaleY = finalScale * flapScaleY, pivot = Offset.Zero)
+            }) {
+                if (layer.glowRadiusDp > 0f && layer.color != null) {
+                    val glowR = layer.glowRadiusDp.dp.toPx()
+                    val baseGlow = layer.color.resolve(isDarkTheme)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(baseGlow.copy(alpha = 0.24f * edgeAlpha), Color.Transparent),
+                            center = Offset.Zero,
+                            radius = glowR
+                        ),
+                        radius = glowR,
+                        center = Offset.Zero
+                    )
+                }
+                if (layer.parts.isNotEmpty()) {
+                    drawPropParts(
+                        parts = layer.parts,
+                        partPaths = partSvgPaths,
+                        isDarkTheme = isDarkTheme,
+                        animated = animated,
+                        elapsedSeconds = rawElapsed,
+                        baseTwinkleAlpha = edgeAlpha,
+                        centered = true,
+                        scratchPath = scratchPath
+                    )
+                } else if (layer.shape != null && layer.color != null) {
+                    val c = layer.color.resolve(isDarkTheme)
+                    drawVectorShape(
+                        shape = layer.shape,
+                        color = c.copy(alpha = (c.alpha * edgeAlpha).coerceIn(0f, 1f)),
+                        sizeOverridePx = null,
+                        centered = true,
+                        scratchPath = scratchPath,
+                        parsedSvgPath = singleSvgPath
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawPropParts(
+    parts: List<PropPartSpec>,
+    partPaths: List<Path?>,
+    isDarkTheme: Boolean,
+    animated: Boolean,
+    elapsedSeconds: Float,
+    baseTwinkleAlpha: Float,
+    centered: Boolean,
+    scratchPath: Path
+) {
+    parts.forEachIndexed { i, part ->
+        val partTwinkle = part.twinkleMotion?.let { evaluateMotion(elapsedSeconds, it, animated) } ?: 1f
+        val alphaMul = (baseTwinkleAlpha * partTwinkle).coerceIn(0f, 1f)
+        val c = part.color.resolve(isDarkTheme)
+        if (part.glowRadiusDp > 0f) {
+            val glowR = part.glowRadiusDp.dp.toPx()
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(c.copy(alpha = 0.42f * alphaMul), Color.Transparent),
+                    center = Offset.Zero,
+                    radius = glowR
+                ),
+                radius = glowR,
+                center = Offset.Zero
+            )
+        }
+        drawVectorShape(
+            shape = part.shape,
+            color = c.copy(alpha = (c.alpha * alphaMul).coerceIn(0f, 1f)),
+            sizeOverridePx = null,
+            centered = centered,
+            scratchPath = scratchPath,
+            parsedSvgPath = partPaths.getOrNull(i)
+        )
+        part.stroke?.let { st ->
+            val sc = st.color.resolve(isDarkTheme)
+            drawPath(
+                path = scratchPath,
+                color = sc.copy(alpha = (sc.alpha * alphaMul).coerceIn(0f, 1f)),
+                style = Stroke(width = st.widthDp.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+private fun DrawScope.sampleCurveMultiSegment(
+    curve: CurveSpec,
+    segmentCount: Int,
+    globalU: Float,
+    width: Float,
+    height: Float
+): CurveSample? {
+    val scaled = (globalU.coerceIn(0f, 1f) * segmentCount)
+    val segIdx = scaled.toInt().coerceIn(0, segmentCount - 1)
+    val localU = (scaled - segIdx).coerceIn(0f, 1f)
+    return sampleCurveSegment(curve, segIdx, localU, width, height)
 }
 
 private fun DrawScope.resolvePoint(point: CurvePoint, width: Float, height: Float): Offset =

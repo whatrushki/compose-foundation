@@ -88,11 +88,10 @@ fun NavigationItem(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 3.dp, y = (-2).dp)
-                        .size(8.dp)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(7.dp)
                         .clip(CircleShape)
-                        .background(colorScheme.error)
-                        .border(1.5.dp, colorScheme.surfaceContainerHigh, CircleShape)
+                        .background(colorScheme.primary)
                 )
             }
         }

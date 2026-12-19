@@ -1,5 +1,6 @@
 package app.what.foundation.theming
 
+import app.what.foundation.theming.client.SeasonalThemeManager
 import app.what.foundation.theming.model.MotionSpec
 import app.what.foundation.theming.model.MotionWaveform
 import app.what.foundation.theming.model.RecurringDateWindow
@@ -54,5 +55,34 @@ class SeasonalThemeModelsTest {
         val atPeak = evaluateMotion(2.0f, motion, animated = true)
         assertTrue(atZero in 10f..50f)
         assertEquals(50f, atPeak, 0.01f)
+    }
+
+    @Test
+    fun mergeThemesRespectsRevisionPrecedence() {
+        val local = BuiltinSeasonalPresets.halloweenSample()
+        val staleRemote = local.copy(title = "Old Remote", revision = 0)
+        val mergedStale = SeasonalThemeManager.mergeThemes(mapOf(local.id to local), listOf(staleRemote))
+        assertEquals(local.title, mergedStale[local.id]?.title)
+
+        val newerRemote = local.copy(title = "New Remote", revision = local.revision + 1)
+        val mergedNewer = SeasonalThemeManager.mergeThemes(mapOf(local.id to local), listOf(newerRemote))
+        assertEquals("New Remote", mergedNewer[local.id]?.title)
+    }
+
+    @Test
+    fun flybyAndMultiPartPropsSerializeCleanly() {
+        val halloween = BuiltinSeasonalPresets.halloweenSample()
+        val christmas = BuiltinSeasonalPresets.christmasNewYear()
+        assertTrue(halloween.scene.layers.any { it is app.what.foundation.theming.model.ScheduledFlybyLayer })
+        assertTrue(christmas.scene.layers.any { it is app.what.foundation.theming.model.ScheduledFlybyLayer })
+
+        val encoded = SeasonalThemeJson.encodeToString(
+            SeasonalThemeFeed.serializer(),
+            SeasonalThemeFeed(schemaVersion = 1, updatedAt = "2026-12-19T12:00:00Z", themes = BuiltinSeasonalPresets.defaults())
+        )
+        val decoded = SeasonalThemeJson.decodeFromString(SeasonalThemeFeed.serializer(), encoded)
+        assertEquals(2, decoded.themes.size)
+        assertEquals(7, decoded.themes[0].revision)
+        assertEquals(7, decoded.themes[1].revision)
     }
 }

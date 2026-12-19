@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,17 +39,37 @@ class SeasonalThemeManager(
     private val _activeTheme = MutableStateFlow<SeasonalThemeSpec?>(null)
     val activeTheme: StateFlow<SeasonalThemeSpec?> = _activeTheme.asStateFlow()
 
+    private val _availableThemes = MutableStateFlow(localPresets.values.toList())
+    val availableThemes: StateFlow<List<SeasonalThemeSpec>> = _availableThemes.asStateFlow()
+
+    private var overrideThemeId: String? = null
+    private var lastAppContext: SeasonalThemeAppContext? = null
+    private var cachedRemoteThemes: List<SeasonalThemeSpec> = emptyList()
+
     fun registerPreset(preset: SeasonalThemeSpec) {
         localPresets[preset.id] = preset
+        refreshAvailableThemes()
+    }
+
+    fun setThemeOverride(
+        themeId: String?,
+        appContext: SeasonalThemeAppContext? = lastAppContext
+    ) {
+        overrideThemeId = themeId?.takeIf { it.isNotBlank() }
+        val ctx = appContext ?: lastAppContext ?: return
+        lastAppContext = ctx
+        _activeTheme.value = selectActiveTheme(cachedRemoteThemes, ctx)
     }
 
     /**
      * Быстро вычисляет активную тему из локальных пресетов и уже закэшированного удалённого фида (без сетевого ожидания).
      */
     fun resolveCached(appContext: SeasonalThemeAppContext): SeasonalThemeSpec? {
+        lastAppContext = appContext
         val cachedPayload = storage.getString(KEY_PAYLOAD).orEmpty()
-        val remoteThemes = parseThemes(cachedPayload)
-        return selectActiveTheme(remoteThemes, appContext).also {
+        cachedRemoteThemes = parseThemes(cachedPayload)
+        refreshAvailableThemes()
+        return selectActiveTheme(cachedRemoteThemes, appContext).also {
             _activeTheme.value = it
         }
     }
@@ -60,12 +81,15 @@ class SeasonalThemeManager(
         appContext: SeasonalThemeAppContext,
         forceRefresh: Boolean = false
     ): SeasonalThemeSpec? {
+        lastAppContext = appContext
         val cachedEtag = if (forceRefresh) "" else storage.getString(KEY_ETAG).orEmpty()
         val cachedPayload = storage.getString(KEY_PAYLOAD).orEmpty()
 
+        val isRawGitHub = feedUrl.contains("raw.githubusercontent.com", ignoreCase = true)
         val payloadText = try {
             val response: HttpResponse = httpClient.get(feedUrl) {
-                if (cachedEtag.isNotBlank()) {
+                // raw.githubusercontent.com rejects CORS OPTIONS preflight (403) when If-None-Match is sent from browsers.
+                if (cachedEtag.isNotBlank() && !isRawGitHub) {
                     header(HttpHeaders.IfNoneMatch, cachedEtag)
                 }
             }
@@ -80,14 +104,21 @@ class SeasonalThemeManager(
                 }
                 else -> cachedPayload
             }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             cachedPayload
         }
 
-        val remoteThemes = parseThemes(payloadText)
-        return selectActiveTheme(remoteThemes, appContext).also {
+        cachedRemoteThemes = parseThemes(payloadText)
+        refreshAvailableThemes()
+        return selectActiveTheme(cachedRemoteThemes, appContext).also {
             _activeTheme.value = it
         }
+    }
+
+    private fun refreshAvailableThemes() {
+        val merged = mergeThemes(localPresets, cachedRemoteThemes)
+        _availableThemes.value = merged.values.sortedByDescending { it.priority }
     }
 
     private fun parseThemes(payload: String): List<SeasonalThemeSpec> {
@@ -104,9 +135,14 @@ class SeasonalThemeManager(
         val now = Clock.System.now()
         val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-        // Удалённый конфиг с тем же id имеет приоритет и заменяет локальный пресет
-        val merged = LinkedHashMap(localPresets)
-        remoteThemes.forEach { merged[it.id] = it }
+        // Удалённый конфиг переопределяет локальный только если его revision >= локальной
+        val merged = mergeThemes(localPresets, remoteThemes)
+
+        val forcedId = overrideThemeId
+        if (forcedId == OVERRIDE_OFF) return null
+        if (!forcedId.isNullOrBlank()) {
+            merged[forcedId]?.let { return it }
+        }
 
         return merged.values
             .filter { spec ->
@@ -130,8 +166,23 @@ class SeasonalThemeManager(
             .maxByOrNull { it.priority }
     }
 
-    private companion object {
-        const val KEY_ETAG = "theming_remote_etag"
-        const val KEY_PAYLOAD = "theming_remote_payload"
+    companion object {
+        const val OVERRIDE_OFF = "__none__"
+        private const val KEY_ETAG = "theming_remote_etag"
+        private const val KEY_PAYLOAD = "theming_remote_payload"
+
+        internal fun mergeThemes(
+            local: Map<String, SeasonalThemeSpec>,
+            remote: List<SeasonalThemeSpec>
+        ): LinkedHashMap<String, SeasonalThemeSpec> {
+            val merged = LinkedHashMap(local)
+            remote.forEach { candidate ->
+                val existing = merged[candidate.id]
+                if (existing == null || candidate.revision >= existing.revision) {
+                    merged[candidate.id] = candidate
+                }
+            }
+            return merged
+        }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,6 +86,8 @@ fun SurveyContent(
     institution: String = "",
     onDismiss: () -> Unit,
     onSubmitSuccess: () -> Unit = onDismiss,
+    inBottomSheet: Boolean = false,
+    onSubmitted: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (survey.questions.isEmpty()) {
@@ -119,20 +122,34 @@ fun SurveyContent(
         true
     }
 
+    val containerModifier = if (inBottomSheet) {
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 380.dp, max = 560.dp)
+    } else {
+        modifier.fillMaxSize()
+    }
+
     Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface
+        modifier = containerModifier,
+        color = if (inBottomSheet) Color.Transparent else MaterialTheme.colorScheme.surface
     ) {
         if (isSuccess) {
-            SurveySuccessView(onFinish = onSubmitSuccess)
+            SurveySuccessView(
+                inBottomSheet = inBottomSheet,
+                onFinish = onSubmitSuccess
+            )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 1. Верхняя панель (Header) со статус-баром
+                // 1. Верхняя панель (Header)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .let { if (inBottomSheet) it else it.statusBarsPadding() }
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = if (inBottomSheet) 4.dp else 10.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
@@ -147,8 +164,12 @@ fun SurveyContent(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Назад",
+                            imageVector = if (inBottomSheet && pagerState.currentPage == 0) {
+                                Icons.Default.Close
+                            } else {
+                                Icons.AutoMirrored.Filled.ArrowBack
+                            },
+                            contentDescription = if (inBottomSheet && pagerState.currentPage == 0) "Закрыть" else "Назад",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -241,8 +262,11 @@ fun SurveyContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .navigationBarsPadding(),
+                        .padding(
+                            horizontal = 24.dp,
+                            vertical = if (inBottomSheet) 14.dp else 20.dp
+                        )
+                        .let { if (inBottomSheet) it else it.navigationBarsPadding() },
                     contentAlignment = Alignment.Center
                 ) {
                     // Индикаторы страниц
@@ -306,6 +330,7 @@ fun SurveyContent(
 
                                                 val result = deliveryClient.submitSurvey(survey.submitUrl.orEmpty(), submission)
                                                 if (result.isSuccess) {
+                                                    onSubmitted?.invoke()
                                                     isSuccess = true
                                                 } else {
                                                     errorMessage = "Не удалось отправить опрос. Попробуйте позже."
@@ -715,14 +740,13 @@ private fun TextSection(
  */
 @Composable
 private fun SurveySuccessView(
+    inBottomSheet: Boolean = false,
     onFinish: () -> Unit
 ) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .let { if (inBottomSheet) it.fillMaxWidth() else it.fillMaxSize().statusBarsPadding().navigationBarsPadding() }
+            .padding(if (inBottomSheet) 24.dp else 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

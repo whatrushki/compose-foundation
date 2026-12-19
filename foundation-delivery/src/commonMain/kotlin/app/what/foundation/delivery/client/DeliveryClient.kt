@@ -5,6 +5,7 @@ import app.what.foundation.delivery.model.ChangelogRelease
 import app.what.foundation.delivery.model.ChangelogResponse
 import app.what.foundation.delivery.model.DeliveryNotification
 import app.what.foundation.delivery.model.DeliveryNotificationResponse
+import app.what.foundation.delivery.model.DeliveryType
 import app.what.foundation.delivery.model.SurveySubmission
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -17,6 +18,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,9 +57,11 @@ class DeliveryClient(
         val cachedEtag = if (forceRefresh) "" else (storage.getString("delivery_notifications_etag") ?: "")
         val cachedPayload = storage.getString("delivery_notifications_payload") ?: ""
 
+        val isRawGitHub = url.contains("raw.githubusercontent.com", ignoreCase = true)
         val responseText: String = try {
             val response: HttpResponse = httpClient.get(url) {
-                if (cachedEtag.isNotBlank()) {
+                // raw.githubusercontent.com rejects CORS OPTIONS preflight (403) when If-None-Match is sent from browsers.
+                if (cachedEtag.isNotBlank() && !isRawGitHub) {
                     header(HttpHeaders.IfNoneMatch, cachedEtag)
                 }
             }
@@ -75,7 +79,8 @@ class DeliveryClient(
             } else {
                 cachedPayload
             }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             cachedPayload
         }
 
@@ -167,6 +172,26 @@ class DeliveryClient(
         updateFlows(_notifications.value)
     }
 
+    /**
+     * Помечает прочитанными только информационные уведомления (не опросы),
+     * чтобы непройденный опрос оставался отмеченным до реальной отправки ответов.
+     */
+    fun markNonSurveyNotificationsAsRead(
+        items: List<DeliveryNotification> = _notifications.value
+    ) {
+        val nonSurveyIds = items
+            .filter { it.type != DeliveryType.SURVEY }
+            .map { it.id }
+        if (nonSurveyIds.isNotEmpty()) {
+            markAllNotificationsAsRead(nonSurveyIds)
+        }
+    }
+
+    fun markSurveyCompleted(id: String) {
+        markNotificationAsRead(id)
+        dismissNotification(id)
+    }
+
     // ================= PUSH DELIVERY TRACKING =================
 
     fun getDeliveredPushIds(): Set<String> {
@@ -196,6 +221,7 @@ class DeliveryClient(
     fun shouldShowPrompt(item: DeliveryNotification): Boolean {
         if (!item.shouldShowPromptSheet) return false
         if (getDismissedIds().contains(item.id)) return false
+        if (getReadNotificationIds().contains(item.id)) return false
         val rawUntil = storage.getString("delivery_prompt_snooze_${item.id}")?.toLongOrNull() ?: 0L
         return Clock.System.now().toEpochMilliseconds() >= rawUntil
     }
@@ -217,7 +243,8 @@ class DeliveryClient(
             val text = response.bodyAsText()
             val parsed = json.decodeFromString<ChangelogResponse>(text)
             parsed.releases.sortedByDescending { it.versionCode }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             emptyList()
         }
     }
