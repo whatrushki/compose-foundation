@@ -129,6 +129,7 @@ object BuiltinSeasonalPresets {
             plane = LayerPlane.FOREGROUND,
             anchor = LayerAnchor.TOP_INSET,
             heightDp = 30f,
+            tileWidthDp = 420f,
             requiresAnimation = false,
             curves = listOf(
                 CurveSpec(
@@ -145,50 +146,12 @@ object BuiltinSeasonalPresets {
 
     /**
      * Новый год (гибрид):
-     * - Foreground: оригинальные гирлянда и снегопад 1-в-1 из v1.6.0.
-     * - Background (строго ПОД карточками): мягкое северное/тёплое сияние и редкая падающая звезда
-     *   с рандомной траекторией на каждый пролёт.
+     * - Foreground: оригинальные гирлянда и снегопад 1-в-1 из v1.6.0 (тайлинг на широком экране).
+     * - Background (строго ПОД карточками): чистый фон без синего свечения + редкий белый метеор.
      * - Человечек: новогодний колпак.
      */
     fun christmasNewYear(): SeasonalThemeSpec {
-        val ambientGlow = AmbientGlowLayer(
-            id = "winter_aurora_glow",
-            plane = LayerPlane.BACKGROUND,
-            orbs = listOf(
-                AmbientOrbSpec(
-                    xRatio = 0.22f,
-                    yRatio = 0.06f,
-                    radiusRatio = 0.85f,
-                    color = ThemeColorSpec(light = "#7DD3FC", dark = "#38BDF8", alpha = 0.13f),
-                    driftXRatio = 0.08f,
-                    driftYRatio = 0.03f,
-                    driftSpeed = 0.16f,
-                    phase = 0.0f
-                ),
-                AmbientOrbSpec(
-                    xRatio = 0.82f,
-                    yRatio = 0.14f,
-                    radiusRatio = 0.72f,
-                    color = ThemeColorSpec(light = "#FCD34D", dark = "#F59E0B", alpha = 0.08f),
-                    driftXRatio = 0.06f,
-                    driftYRatio = 0.02f,
-                    driftSpeed = 0.12f,
-                    phase = 2.1f
-                ),
-                AmbientOrbSpec(
-                    xRatio = 0.55f,
-                    yRatio = 0.92f,
-                    radiusRatio = 0.78f,
-                    color = ThemeColorSpec(light = "#A5B4FC", dark = "#6366F1", alpha = 0.10f),
-                    driftXRatio = 0.07f,
-                    driftYRatio = 0.02f,
-                    driftSpeed = 0.14f,
-                    phase = 4.2f
-                )
-            )
-        )
-
-        // Ненавязчивый мягкий метеор/искра (только свет и шлейф, без полигональной звезды) строго ПОД карточками
+        // Ненавязчивый мягкий белый метеор/искра (только свет и шлейф, без синего оттенка) строго ПОД карточками
         val shootingStar = ScheduledFlybyLayer(
             id = "winter_shooting_star",
             plane = LayerPlane.BACKGROUND,
@@ -208,10 +171,10 @@ object BuiltinSeasonalPresets {
             bankAmplitudeDeg = 0f,
             members = listOf(FlybyMemberSpec(lagT = 0f, scale = 1f, bobDp = 0f, bobSpeed = 0f)),
             shape = VectorShapeSpec(kind = VectorShapeKind.CIRCLE, widthDp = 3.2f, heightDp = 3.2f),
-            color = ThemeColorSpec(light = "#38BDF8", dark = "#FFFBEB", alpha = 0.90f),
+            color = ThemeColorSpec(light = "#52525B", dark = "#FFFFFF", alpha = 0.85f),
             glowRadiusDp = 12f,
             trailCount = 12,
-            trailColor = ThemeColorSpec(light = "#7DD3FC", dark = "#BAE6FD", alpha = 0.72f),
+            trailColor = ThemeColorSpec(light = "#A1A1AA", dark = "#E4E4E7", alpha = 0.65f),
             trailSpacing = 0.011f
         )
 
@@ -243,14 +206,14 @@ object BuiltinSeasonalPresets {
             id = "christmas_new_year",
             title = "Новогоднее оформление",
             priority = 10,
-            revision = 7,
+            revision = 9,
             recurringWindow = RecurringDateWindow(
                 startMonth = 12,
                 startDay = 1,
                 endMonth = 1,
                 endDay = 10
             ),
-            scene = CanvasSceneSpec(layers = listOf(ambientGlow, shootingStar, snowLayer, garlandLayer)),
+            scene = CanvasSceneSpec(layers = listOf(shootingStar, snowLayer, garlandLayer)),
             accessories = mapOf(
                 ThemeAccessorySlots.HEADWEAR to ThemeAccessorySpec(
                     id = "santa_hat",

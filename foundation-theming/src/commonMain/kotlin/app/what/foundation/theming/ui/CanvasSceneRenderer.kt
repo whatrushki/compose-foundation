@@ -50,6 +50,7 @@ import app.what.foundation.theming.model.VectorShapeSpec
 import app.what.foundation.theming.model.evaluateMotion
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -346,106 +347,127 @@ private fun VectorCurveCanvas(
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
 
-        // 1. Render base curves
-        for (curve in layer.curves) {
-            buildCurvePath(curve, curvePath, w, h)
-            curve.fill?.let { fillColor ->
-                drawPath(path = curvePath, color = fillColor.resolve(isDarkTheme))
-            }
-            curve.stroke?.let { strokeSpec ->
-                drawPath(
-                    path = curvePath,
-                    color = strokeSpec.color.resolve(isDarkTheme),
-                    style = Stroke(width = strokeSpec.widthDp.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-        }
+        val tileWidthPx = layer.tileWidthDp?.takeIf { it > 0f }?.dp?.toPx()
+        val tileCount = if (tileWidthPx != null) ceil(w / tileWidthPx).toInt().coerceAtLeast(1) else 1
+        val tileW = w / tileCount
 
-        // 2. Render attachments positioned/crawling along curves
-        layer.attachments.forEachIndexed { idx, att ->
-            val curve = layer.curves.getOrNull(att.curveIndex) ?: return@forEachIndexed
-            val u = att.crawlMotion?.let { evaluateMotion(t, it, animated) } ?: att.t
-            val sample = sampleCurveSegment(curve, att.segmentIndex, u.coerceIn(0f, 1f), w, h) ?: return@forEachIndexed
-
-            val baseAngle = if (att.autoOrient) sample.tangentDeg + att.angleDeg else att.angleDeg
-            val swayDeg = att.swayMotion?.let { evaluateMotion(t, it, animated) } ?: 0f
-            val scale = att.scale * (att.pulseMotion?.let { evaluateMotion(t, it, animated) } ?: 1f)
-            val stemPx = (att.stemMotion?.let { evaluateMotion(t, it, animated) } ?: att.stemDp).dp.toPx()
-            val twinkleAlpha = att.twinkleMotion?.let { evaluateMotion(t, it, animated) } ?: 1f
-            val mainColor = att.color.resolve(isDarkTheme)
-
+        for (tileIdx in 0 until tileCount) {
+            val tilePhase = tileIdx * 1.73f
             withTransform({
-                translate(left = sample.position.x, top = sample.position.y)
-                rotate(degrees = baseAngle + swayDeg, pivot = Offset.Zero)
-                if (scale != 1f) scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+                if (tileIdx > 0) translate(left = tileIdx * tileW, top = 0f)
             }) {
-                if (stemPx > 0f) {
-                    val stemWidth = att.stemStroke?.widthDp?.dp?.toPx() ?: 1.dp.toPx()
-                    val stemColor = att.stemStroke?.color?.resolve(isDarkTheme)
-                        ?: curve.stroke?.color?.resolve(isDarkTheme)
-                        ?: mainColor.copy(alpha = 0.4f)
-                    drawLine(
-                        color = stemColor,
-                        start = Offset.Zero,
-                        end = Offset(0f, stemPx),
-                        strokeWidth = stemWidth,
-                        cap = StrokeCap.Round
-                    )
-                }
-
-                val capW = att.socketWidthDp.dp.toPx()
-                val capH = att.socketHeightDp.dp.toPx()
-                val shapeTopY = stemPx + if (capH > 0f) capH * 0.85f else 0f
-
-                if (att.glowRadiusDp > 0f) {
-                    val glowR = att.glowRadiusDp.dp.toPx()
-                    val glowCenterY = shapeTopY + att.shape.heightDp.dp.toPx() * 0.42f
-                    val glowCenter = Offset(0f, glowCenterY)
-                    val glowAlpha = (if (isDarkTheme) 0.46f else 0.30f) * twinkleAlpha
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(mainColor.copy(alpha = glowAlpha), Color.Transparent),
-                            center = glowCenter,
-                            radius = glowR
-                        ),
-                        radius = glowR,
-                        center = glowCenter
-                    )
-                }
-
-                if (att.socketColor != null && capW > 0f && capH > 0f) {
-                    drawRoundRect(
-                        color = att.socketColor.resolve(isDarkTheme),
-                        topLeft = Offset(-capW * 0.5f, stemPx),
-                        size = Size(capW, capH),
-                        cornerRadius = CornerRadius(capW * 0.25f, capW * 0.25f)
-                    )
-                }
-
-                withTransform({
-                    translate(left = 0f, top = shapeTopY)
-                }) {
-                    if (att.parts.isNotEmpty()) {
-                        drawPropParts(
-                            parts = att.parts,
-                            partPaths = attachmentPartPaths.getOrNull(idx).orEmpty(),
-                            isDarkTheme = isDarkTheme,
-                            animated = animated,
-                            elapsedSeconds = t,
-                            baseTwinkleAlpha = twinkleAlpha,
-                            centered = true,
-                            scratchPath = scratchPath
+                // 1. Render base curves
+                for (curve in layer.curves) {
+                    buildCurvePath(curve, curvePath, tileW, h)
+                    curve.fill?.let { fillColor ->
+                        drawPath(path = curvePath, color = fillColor.resolve(isDarkTheme))
+                    }
+                    curve.stroke?.let { strokeSpec ->
+                        drawPath(
+                            path = curvePath,
+                            color = strokeSpec.color.resolve(isDarkTheme),
+                            style = Stroke(width = strokeSpec.widthDp.dp.toPx(), cap = StrokeCap.Round)
                         )
-                    } else {
-                        drawVectorShape(
-                            shape = att.shape,
-                            color = mainColor.copy(alpha = (mainColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
-                            sizeOverridePx = null,
-                            centered = att.shape.kind != VectorShapeKind.TEARDROP_BULB,
-                            scratchPath = scratchPath,
-                            parsedSvgPath = attachmentSvgPaths.getOrNull(idx),
-                            highlightAlpha = att.highlightAlpha * twinkleAlpha
-                        )
+                    }
+                }
+
+                // 2. Render attachments positioned/crawling along curves
+                layer.attachments.forEachIndexed { idx, att ->
+                    val curve = layer.curves.getOrNull(att.curveIndex) ?: return@forEachIndexed
+                    val u = att.crawlMotion?.let {
+                        evaluateMotion(t, if (tilePhase == 0f) it else it.copy(phase = it.phase + tilePhase), animated)
+                    } ?: att.t
+                    val sample = sampleCurveSegment(curve, att.segmentIndex, u.coerceIn(0f, 1f), tileW, h) ?: return@forEachIndexed
+
+                    val baseAngle = if (att.autoOrient) sample.tangentDeg + att.angleDeg else att.angleDeg
+                    val swayDeg = att.swayMotion?.let {
+                        evaluateMotion(t, if (tilePhase == 0f) it else it.copy(phase = it.phase + tilePhase), animated)
+                    } ?: 0f
+                    val scale = att.scale * (att.pulseMotion?.let {
+                        evaluateMotion(t, if (tilePhase == 0f) it else it.copy(phase = it.phase + tilePhase), animated)
+                    } ?: 1f)
+                    val stemPx = (att.stemMotion?.let {
+                        evaluateMotion(t, if (tilePhase == 0f) it else it.copy(phase = it.phase + tilePhase), animated)
+                    } ?: att.stemDp).dp.toPx()
+                    val twinkleAlpha = att.twinkleMotion?.let {
+                        evaluateMotion(t, if (tilePhase == 0f) it else it.copy(phase = it.phase + tilePhase), animated)
+                    } ?: 1f
+                    val mainColor = att.color.resolve(isDarkTheme)
+
+                    withTransform({
+                        translate(left = sample.position.x, top = sample.position.y)
+                        rotate(degrees = baseAngle + swayDeg, pivot = Offset.Zero)
+                        if (scale != 1f) scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+                    }) {
+                        if (stemPx > 0f) {
+                            val stemWidth = att.stemStroke?.widthDp?.dp?.toPx() ?: 1.dp.toPx()
+                            val stemColor = att.stemStroke?.color?.resolve(isDarkTheme)
+                                ?: curve.stroke?.color?.resolve(isDarkTheme)
+                                ?: mainColor.copy(alpha = 0.4f)
+                            drawLine(
+                                color = stemColor,
+                                start = Offset.Zero,
+                                end = Offset(0f, stemPx),
+                                strokeWidth = stemWidth,
+                                cap = StrokeCap.Round
+                            )
+                        }
+
+                        val capW = att.socketWidthDp.dp.toPx()
+                        val capH = att.socketHeightDp.dp.toPx()
+                        val shapeTopY = stemPx + if (capH > 0f) capH * 0.85f else 0f
+
+                        if (att.glowRadiusDp > 0f) {
+                            val glowR = att.glowRadiusDp.dp.toPx()
+                            val glowCenterY = shapeTopY + att.shape.heightDp.dp.toPx() * 0.42f
+                            val glowCenter = Offset(0f, glowCenterY)
+                            val glowAlpha = (if (isDarkTheme) 0.46f else 0.30f) * twinkleAlpha
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(mainColor.copy(alpha = glowAlpha), Color.Transparent),
+                                    center = glowCenter,
+                                    radius = glowR
+                                ),
+                                radius = glowR,
+                                center = glowCenter
+                            )
+                        }
+
+                        if (att.socketColor != null && capW > 0f && capH > 0f) {
+                            drawRoundRect(
+                                color = att.socketColor.resolve(isDarkTheme),
+                                topLeft = Offset(-capW * 0.5f, stemPx),
+                                size = Size(capW, capH),
+                                cornerRadius = CornerRadius(capW * 0.25f, capW * 0.25f)
+                            )
+                        }
+
+                        withTransform({
+                            translate(left = 0f, top = shapeTopY)
+                        }) {
+                            if (att.parts.isNotEmpty()) {
+                                drawPropParts(
+                                    parts = att.parts,
+                                    partPaths = attachmentPartPaths.getOrNull(idx).orEmpty(),
+                                    isDarkTheme = isDarkTheme,
+                                    animated = animated,
+                                    elapsedSeconds = t,
+                                    baseTwinkleAlpha = twinkleAlpha,
+                                    centered = true,
+                                    scratchPath = scratchPath
+                                )
+                            } else {
+                                drawVectorShape(
+                                    shape = att.shape,
+                                    color = mainColor.copy(alpha = (mainColor.alpha * twinkleAlpha).coerceIn(0f, 1f)),
+                                    sizeOverridePx = null,
+                                    centered = att.shape.kind != VectorShapeKind.TEARDROP_BULB,
+                                    scratchPath = scratchPath,
+                                    parsedSvgPath = attachmentSvgPaths.getOrNull(idx),
+                                    highlightAlpha = att.highlightAlpha * twinkleAlpha
+                                )
+                            }
+                        }
                     }
                 }
             }

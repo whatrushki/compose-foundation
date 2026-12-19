@@ -398,6 +398,7 @@ data class VectorCurveLayer(
     override val plane: LayerPlane = LayerPlane.FOREGROUND,
     val anchor: LayerAnchor = LayerAnchor.TOP_INSET,
     @SerialName("height_dp") val heightDp: Float? = null,
+    @SerialName("tile_width_dp") val tileWidthDp: Float? = null,
     @SerialName("requires_animation") val requiresAnimation: Boolean = false,
     val curves: List<CurveSpec> = emptyList(),
     val attachments: List<CurveAttachmentSpec> = emptyList(),
