@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import app.what.foundation.utils.StringUtils.parseMarkdown
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
 val LocalPrivacyPolicyUrl = compositionLocalOf<String?> { null }
@@ -46,9 +48,18 @@ fun PolicyView(
     val uriHandler = LocalUriHandler.current
     val colors = colorScheme
     val targetUrl = url ?: ""
+    val ownsClient = httpClient == null
     val client = remember(httpClient) { httpClient ?: HttpClient() }
 
-    LaunchedEffect(targetUrl) {
+    DisposableEffect(client, ownsClient) {
+        onDispose {
+            if (ownsClient) {
+                runCatching { client.close() }
+            }
+        }
+    }
+
+    LaunchedEffect(targetUrl, client) {
         if (targetUrl.isBlank()) {
             isError = true
             return@LaunchedEffect
@@ -60,7 +71,8 @@ fun PolicyView(
             } else {
                 isError = true
             }
-        } catch (_: Exception) {
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             isError = true
         }
     }

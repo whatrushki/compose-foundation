@@ -27,5 +27,5 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x gradlew
 
-      - name: Assemble All Modules
-        run: ./gradlew assemble
+      - name: Assemble & Test All Modules
+        run: ./gradlew assemble :foundation-theming:jvmTest

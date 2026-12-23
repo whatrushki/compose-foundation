@@ -5,5 +5,5 @@ package app.what.foundation
  * Umbrella module providing all foundation utilities: core, state, preferences, ui, network, updater, crash.
  */
 object ComposeFoundation {
-    const val VERSION = "1.0.0"
+    const val VERSION = "1.2.3"
 }

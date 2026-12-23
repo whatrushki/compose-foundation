@@ -264,8 +264,8 @@ object BuiltinSeasonalPresets {
 
     /**
      * Хэллоуин (гибрид в единой системе с Новым годом):
-     * - Foreground: атмосферная янтарно-фиолетовая гирлянда (та же форма, что новогодняя),
-     *   мягкий падающий пепел/угольки, тончайшая паутинка в правом верхнем углу и один паучок с краю.
+     * - Foreground: тончайшие угловые паутинки и пара аккуратных паучков в боковых отступах,
+     *   плюс спокойный падающий пепел/угольки.
      * - Background (строго ПОД карточками): мягкое фиолетово-тыквенное свечение и редкий клин
      *   силуэтных летучих мышей с новой траекторией и направлением на каждый пролёт.
      * - Человечек: ведьмина шляпа.
@@ -462,27 +462,27 @@ object BuiltinSeasonalPresets {
                     color = ThemeColorSpec("#1F2937", "#FB923C", 0.92f),
                     glowRadiusDp = 7f
                 ),
-                // Второй паучок на правом краю с другой фазой
+                // Второй паучок в чистом правом верхнем углу (не перекрывает иконку «Поделиться»)
                 AnchoredActorSpec(
-                    anchorXRatio = 0.952f,
+                    anchorXRatio = 0.974f,
                     anchorYDp = 0f,
                     tetherStroke = StrokeSpec(ThemeColorSpec("#4B5563", "#E2E8F0", 0.28f), 0.7f),
                     dropMotion = MotionSpec(
                         waveform = MotionWaveform.PING_PONG,
-                        min = 38f,
-                        max = 82f,
+                        min = 10f,
+                        max = 26f,
                         speed = 0.11f,
                         phase = 1.4f,
                         holdEndsRatio = 0.22f
                     ),
                     swayMotion = MotionSpec(
                         waveform = MotionWaveform.SINE,
-                        min = -3.5f,
-                        max = 3.5f,
+                        min = -3.0f,
+                        max = 3.0f,
                         speed = 0.85f,
                         phase = 0.6f
                     ),
-                    shape = VectorShapeSpec(VectorShapeKind.SVG_PATH, 15f, 15f, svgPath = spiderSvg),
+                    shape = VectorShapeSpec(VectorShapeKind.SVG_PATH, 14f, 14f, svgPath = spiderSvg),
                     color = ThemeColorSpec("#1F2937", "#E2E8F0", 0.90f),
                     glowRadiusDp = 6f
                 )
@@ -493,7 +493,7 @@ object BuiltinSeasonalPresets {
             id = "halloween",
             title = "Хэллоуинское оформление",
             priority = 10,
-            revision = 7,
+            revision = 8,
             recurringWindow = RecurringDateWindow(
                 startMonth = 10,
                 startDay = 25,

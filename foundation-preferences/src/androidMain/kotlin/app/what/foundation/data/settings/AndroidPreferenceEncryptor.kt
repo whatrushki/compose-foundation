@@ -59,9 +59,13 @@ class AndroidPreferenceEncryptor(
         if (cipherText.startsWith("enc_v2:")) {
             return try {
                 val raw = Base64.decode(cipherText.removePrefix("enc_v2:"), Base64.NO_WRAP)
-                if (raw.isEmpty()) return cipherText
-                val ivSize = raw[0].toInt()
-                if (raw.size < 1 + ivSize) return cipherText
+                if (raw.isEmpty()) {
+                    throw IllegalStateException("Empty encrypted preference payload (v2)")
+                }
+                val ivSize = raw[0].toInt() and 0xFF
+                if (ivSize <= 0 || raw.size <= 1 + ivSize) {
+                    throw IllegalStateException("Corrupted encrypted preference payload (v2)")
+                }
                 val iv = ByteArray(ivSize)
                 val encryptedSize = raw.size - 1 - ivSize
                 val encrypted = ByteArray(encryptedSize)
@@ -81,8 +85,8 @@ class AndroidPreferenceEncryptor(
                 val rawEncrypted = cipherText.removePrefix("enc:")
                 val combined = Base64.decode(rawEncrypted, Base64.NO_WRAP)
                 val ivSize = 12
-                if (combined.size < ivSize) {
-                    return cipherText
+                if (combined.size <= ivSize) {
+                    throw IllegalStateException("Corrupted encrypted preference payload (v1)")
                 }
                 val iv = ByteArray(ivSize)
                 val encrypted = ByteArray(combined.size - ivSize)

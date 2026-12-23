@@ -52,5 +52,5 @@ jobs:
           if [ -n "$MODULE" ]; then
             ./gradlew :$MODULE:publishAllPublicationsToGitHubPackagesRepository $VERSION_ARG
           else
-            ./gradlew publishAllPublicationsToGitHubPackagesRepository $VERSION_ARG --continue
+            ./gradlew publishAllPublicationsToGitHubPackagesRepository $VERSION_ARG
           fi

@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -43,17 +45,25 @@ fun RowScope.SegmentTab(
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(10.dp, 8.dp)
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
     ) {
         icon?.Show(contentColor, 16)
 
-        if (label != null) Text(
-            label,
-            color = contentColor,
-            fontWeight = FontWeight.Medium,
-            fontSize = 16.sp,
-            lineHeight = 20.sp
-        )
+        if (label != null) {
+            val isMultiline = label.contains('\n')
+            Text(
+                label,
+                color = contentColor,
+                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
+                maxLines = if (isMultiline) 2 else 1,
+                softWrap = isMultiline,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

@@ -51,7 +51,7 @@ fun Fallback(
         else -> 8.dp to 16.dp
     }
     
-    val fallbackShape = remember {
+    val fallbackShape = remember(topPadding, bottomPadding) {
         RoundedCornerShape(
             topStart = topPadding,
             topEnd = topPadding,
@@ -93,7 +93,7 @@ fun Fallback(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp)
-                .padding(bottom = 44.dp)
+                .then(if (action != null) Modifier.padding(bottom = 44.dp) else Modifier)
         )
         
         action ?: return

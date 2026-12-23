@@ -7,9 +7,11 @@ plugins {
     `maven-publish`
 }
 
+val foundationVersion = libs.versions.appVersion.get()
+
 allprojects {
     group = "app.what.foundation"
-    version = "1.2.2"
+    version = foundationVersion
 
     repositories {
         google()

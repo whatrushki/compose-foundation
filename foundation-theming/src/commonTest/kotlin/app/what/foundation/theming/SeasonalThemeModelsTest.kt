@@ -83,6 +83,6 @@ class SeasonalThemeModelsTest {
         val decoded = SeasonalThemeJson.decodeFromString(SeasonalThemeFeed.serializer(), encoded)
         assertEquals(2, decoded.themes.size)
         assertEquals(9, decoded.themes[0].revision)
-        assertEquals(7, decoded.themes[1].revision)
+        assertEquals(8, decoded.themes[1].revision)
     }
 }

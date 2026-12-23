@@ -6,12 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import app.what.foundation.utils.currentTimeMillis
 
@@ -53,8 +51,8 @@ open class AppLogger(
         }
     }
 
-    private var counter = 0L
-    private fun nextId(): Long = ++counter
+    private val counter = MutableStateFlow(0L)
+    private fun nextId(): Long = counter.updateAndGet { it + 1L }
 
     var isLoggingPaused by mutableStateOf(false)
         private set
@@ -64,8 +62,6 @@ open class AppLogger(
 
     @Composable
     fun collectLogs() = logs.collectAsState()
-
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     fun setIsLoggingPaused(value: Boolean) { isLoggingPaused = value }
 
